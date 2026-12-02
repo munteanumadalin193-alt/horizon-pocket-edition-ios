@@ -1,5 +1,5 @@
 //! Native code mods compiled into this iOS app. Their checked packages ship beside the program.
-use mod_vocab::Side;
+use mod_platform::Side;
 
 static BUILT: &[mod_platform::__private::native::BuiltMod] =
     &[mod_platform::__private::native::BuiltMod {
