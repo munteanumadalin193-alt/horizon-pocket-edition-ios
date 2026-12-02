@@ -15,6 +15,29 @@ mod built_mods;
 #[cfg(target_os = "ios")]
 mod dns;
 
+// The Hello mod is compiled into the iOS program. Keep the API alias as `mod_api`, as the
+// `#[horizon_mod]` macro's generated hook factory expects.
+#[cfg(target_os = "ios")]
+extern crate mod_platform as mod_api;
+#[cfg(target_os = "ios")]
+use mod_api::{Hooks, PlayerLoggedInEvent, ServerHost, Text};
+
+#[cfg(target_os = "ios")]
+#[derive(Default)]
+struct HelloMod;
+
+#[cfg(target_os = "ios")]
+#[mod_api::horizon_mod]
+impl Hooks for HelloMod {
+    /// Greet each player when they join a world/server.
+    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
+        let line = format!("Hello, {}!", event.name);
+        if let Some(player) = host.player(event.player) {
+            let _ = player.tell(host, Text::literal(line));
+        }
+    }
+}
+
 fn main() {
     #[cfg(target_os = "ios")]
     app::main();
