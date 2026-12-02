@@ -293,6 +293,13 @@ jobs:
             CONFIGURATION_BUILD_DIR="$PWD/build-ios" \
             build > xcode-build.log 2>&1 || { tail -80 xcode-build.log; exit 1; }
           app=build-ios/HorizonPE.app
+          # The Hello native mod is compiled into the executable; ship its checked manifest beside it.
+          mkdir -p "$app/horizon-native-mods/hello"
+          cp packaging/ios/hello-mod/Cargo.toml packaging/ios/hello-mod/src/lib.rs "$app/horizon-native-mods/hello/"
+          mkdir -p "$app/horizon-native-mods/hello/src"
+          cp packaging/ios/hello-mod/src/lib.rs "$app/horizon-native-mods/hello/src/lib.rs"
+          sed "s/@HORIZON_BUILD_COMMIT@/$GITHUB_SHA/" packaging/ios/hello-mod/horizon-mod.toml > "$app/horizon-native-mods/hello/horizon-mod.toml"
+          printf '{"mods":[{"id":"hello","version":"0.1.0"}]}\n' > "$app/catalog-mods.json"
           # The version project.yml sets, as iOS and the sideloading apps will show it.
           shown=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
           id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
@@ -481,6 +488,13 @@ jobs:
             IOS_TARGET="$IOS_TARGET" CODE_SIGN_IDENTITY=- \
             CONFIGURATION_BUILD_DIR="$PWD/build-sim" \
             build > xcode-sim.log 2>&1 || { tail -80 xcode-sim.log; exit 1; }
+          # Hello's checked native package, required by the embedded mod loader.
+          mkdir -p build-sim/HorizonPE.app/horizon-native-mods/hello
+          cp packaging/ios/hello-mod/Cargo.toml build-sim/HorizonPE.app/horizon-native-mods/hello/
+          mkdir -p build-sim/HorizonPE.app/horizon-native-mods/hello/src
+          cp packaging/ios/hello-mod/src/lib.rs build-sim/HorizonPE.app/horizon-native-mods/hello/src/lib.rs
+          sed "s/@HORIZON_BUILD_COMMIT@/$GITHUB_SHA/" packaging/ios/hello-mod/horizon-mod.toml > build-sim/HorizonPE.app/horizon-native-mods/hello/horizon-mod.toml
+          printf '{"mods":[{"id":"hello","version":"0.1.0"}]}\n' > build-sim/HorizonPE.app/catalog-mods.json
           # The catalog mods' packages beside the program, as the .ipa has them: the engine
           # refuses a built mod without its package.
           if [ -d "$RUNNER_TEMP/catalog/horizon-native-mods" ]; then
