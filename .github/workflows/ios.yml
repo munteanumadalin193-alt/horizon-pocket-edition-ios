@@ -29,6 +29,10 @@ on:
         description: "Catalog mods to compile in (id@version, commas: zoom@1.0.0,gamma@1.2.0); keeps the .ipa"
         type: string
         default: ""
+      simulator:
+        description: Also build and start the app in the ARM64 iOS Simulator
+        type: boolean
+        default: false
       older_mods:
         description: "Of `mods`, the player's older-format mods (ids, spaces): listed apart in the app"
         type: string
@@ -179,7 +183,7 @@ jobs:
     # After the stage when there is one (a build without those mods has none).
     needs: stage
     if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 240
     env:
       IOS_TARGET: aarch64-apple-ios
@@ -398,7 +402,7 @@ jobs:
   lint:
     needs: stage
     if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && !inputs.mods && !inputs.catalog_mods }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 120
     env:
       IOS_TARGET: aarch64-apple-ios
@@ -431,7 +435,7 @@ jobs:
   simulator:
     needs: stage
     # Not for the mod builds service's builds (mod-build.yml), which a player waits on.
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (inputs.simulator || !inputs.artifact) }}
+    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (inputs.simulator || github.event_name == 'push') }}
     runs-on: macos-26
     timeout-minutes: 180
     env:
