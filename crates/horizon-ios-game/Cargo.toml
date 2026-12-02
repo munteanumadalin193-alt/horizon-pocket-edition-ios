@@ -21,6 +21,7 @@ horizon-client = { path = "../horizon-client", default-features = false, feature
 # Starling's Android library does (crates/horizon-android).
 horizon-engine-slots = { path = "../horizon-engine-slots" }
 mod_platform = { package = "horizon-mod-api", path = "../horizon-mod-api" }
+hello-mod = { path = "../../packaging/ios/hello-mod" }
 mod_points = { package = "horizon-mod-points", path = "../horizon-mod-points" }
 mod_render = { package = "horizon-mod-render", path = "../horizon-mod-render" }
 # The code mods' loading, as the desktop's mod host loads them (`load_code`, app.rs `start_game`):
