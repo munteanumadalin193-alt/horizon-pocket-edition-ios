@@ -315,7 +315,6 @@ jobs:
           # Merge the Hello mod with any optional older-format mods staged for this build.
           python3 - "$app/native-mods.json" "$RUNNER_TEMP/native-mods.json" "$GITHUB_SHA" <<'PY'
           import json, pathlib, sys
-          destination, staged, commit = map(pathlib.Path, sys.argv[1:2]) + (None,) if False else (None, None, None)
           destination = pathlib.Path(sys.argv[1])
           staged = pathlib.Path(sys.argv[2])
           commit = sys.argv[3]
