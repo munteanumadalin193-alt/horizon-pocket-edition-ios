@@ -1,15 +1,34 @@
-//! The code mods this app was built with. iOS runs no code an app did not ship with, so where
-//! the desktop's mod host opens the libraries beside its program and Starling's Android library
-//! the ones in its private files (android_lib.rs `native_libraries`), a mod here is compiled
-//! into the program: the build writes this list (docs/ios.md). An app built without mods has
-//! none.
+//! Native code mods compiled into this iOS app. Their checked packages ship beside the program.
+use mod_vocab::Side;
 
-/// The mods' entries and typed listeners in the order they were built in, and their packages,
-/// for `horizon_mod_host::load_code`.
+static BUILT: &[mod_platform::__private::native::BuiltMod] =
+    &[mod_platform::__private::native::BuiltMod {
+        id: "hello",
+        version: "0.1.0",
+        side: Side::Both,
+    }];
+
+/// The mod entries and validated adjacent packages for `horizon_mod_host::load_code`.
 pub fn built() -> (
     Vec<mod_platform::ModEntry>,
     Vec<horizon_mod_host::SlotListener>,
     horizon_mod_package::runtime::Runtime,
 ) {
-    Default::default()
+    let packages = std::env::current_exe()
+        .map_err(|error| error.to_string())
+        .and_then(|program| {
+            horizon_mod_package::runtime::Runtime::load(&program, BUILT)
+                .map_err(|error| error.to_string())
+        });
+    match packages {
+        Ok(packages) => (
+            vec![mod_platform::ModEntry::new("hello", crate::hooks())],
+            Vec::new(),
+            packages,
+        ),
+        Err(error) => {
+            eprintln!("Horizon: the Hello mod is left out: {error}");
+            Default::default()
+        }
+    }
 }
