@@ -22,7 +22,7 @@ pub fn built() -> (
         });
     match packages {
         Ok(packages) => (
-            vec![mod_platform::ModEntry::new("hello", crate::hooks())],
+            vec![hello_mod::entry()],
             Vec::new(),
             packages,
         ),
