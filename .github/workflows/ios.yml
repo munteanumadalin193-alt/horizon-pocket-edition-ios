@@ -32,7 +32,7 @@ on:
       simulator:
         description: Also build and start the app in the ARM64 iOS Simulator
         type: boolean
-        default: false
+        default: true
       older_mods:
         description: "Of `mods`, the player's older-format mods (ids, spaces): listed apart in the app"
         type: string
