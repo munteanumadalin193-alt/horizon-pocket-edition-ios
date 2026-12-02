@@ -29,6 +29,7 @@ members = [
     # This port: Starling's iOS app (its program, and the UIKit calls the game can't make itself);
     # empty and inert on other targets (IOS-SYNC.md).
     "crates/horizon-ios-game",
+    "packaging/ios/hello-mod",
     "crates/horizon-gamecontroller",
     "crates/horizon-ios-prepare",
     "crates/horizon-engine-slots",
