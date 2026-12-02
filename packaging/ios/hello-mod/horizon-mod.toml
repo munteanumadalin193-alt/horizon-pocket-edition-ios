@@ -1,0 +1,13 @@
+id = "hello"
+name = "Hello"
+version = "0.1.0"
+description = "Greets players when they join a world or server."
+authors = ["Horizon PE"]
+api = "0.2"
+side = "both"
+capabilities = ["chat", "players"]
+
+[native]
+game = "26.3"
+horizon = "@HORIZON_BUILD_COMMIT@"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
