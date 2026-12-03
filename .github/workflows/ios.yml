@@ -358,7 +358,7 @@ jobs:
           # The catalog mods' packages, beside the program: the engine reads a built mod's manifest
           # and content there (horizon-native-mods/<id>/), and refuses the mod without it.
           if [ -d "$RUNNER_TEMP/catalog/horizon-native-mods" ]; then
-            cp -R "$RUNNER_TEMP/catalog/horizon-native-mods" "$app/horizon-native-mods"
+            cp -R "$RUNNER_TEMP/catalog/horizon-native-mods/." "$app/horizon-native-mods/"
             # And their list, for the Mods page and for the next build's request.
             cp "$RUNNER_TEMP/catalog-mods.json" "$app/catalog-mods.json"
             echo "::notice::catalog mods: $(cat "$RUNNER_TEMP/catalog-mods.json")"
@@ -524,7 +524,7 @@ jobs:
           # The catalog mods' packages beside the program, as the .ipa has them: the engine
           # refuses a built mod without its package.
           if [ -d "$RUNNER_TEMP/catalog/horizon-native-mods" ]; then
-            cp -R "$RUNNER_TEMP/catalog/horizon-native-mods" build-sim/HorizonPE.app/horizon-native-mods
+            cp -R "$RUNNER_TEMP/catalog/horizon-native-mods/." build-sim/HorizonPE.app/horizon-native-mods/
             cp "$RUNNER_TEMP/catalog-mods.json" build-sim/HorizonPE.app/catalog-mods.json
           fi
           if [ -f "$RUNNER_TEMP/native-mods.json" ]; then
@@ -533,4 +533,4 @@ jobs:
       - name: Start it in the Simulator
         env:
           CATALOG_MODS: ${{ inputs.catalog_mods }}
-        run: bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "$CATALOG_MODS"
+        run: bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "hello@0.1.0${CATALOG_MODS:+,$CATALOG_MODS}"

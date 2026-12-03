@@ -233,12 +233,13 @@ pub mod horizon_pe_entry {{
 
 def built_mods(plans: list[dict]) -> str:
     """crates/horizon-ios-game/src/built_mods.rs for these mods."""
-    records = "".join(
+    records = '    mod_platform::__private::native::BuiltMod {\n' \
+        '        id: "hello",\n        version: "0.1.0",\n        side: mod_platform::Side::Client,\n    },\n' + "".join(
         f'    mod_platform::__private::native::BuiltMod {{\n        id: "{p["id"]}",\n'
         f'        version: "{p["version"]}",\n        side: mod_platform::Side::{p["side"]},\n    }},\n'
         for p in plans)
-    entries = "".join(f'        hmod_{p["id"]}::horizon_pe_entry::entry(),\n' for p in plans)
-    names = ", ".join(f'{p["id"]} {p["version"]}' for p in plans)
+    entries = "                    hello_mod::entry(),\n" + "".join(f'        hmod_{p["id"]}::horizon_pe_entry::entry(),\n' for p in plans)
+    names = ", ".join(["hello 0.1.0"] + [f'{p["id"]} {p["version"]}' for p in plans])
     return f'''//! The code mods this app was built with: {names}. Written by tools/ios_native_sdk.py for this
 //! build; the file in the repository is the one of an app without mods.
 
@@ -379,6 +380,8 @@ def add(index: Path, out: Path, wanted: list[str]) -> None:
         mod_id, _, version = item.partition("@")
         if not ID.fullmatch(mod_id) or not VERSION.fullmatch(version):
             sys.exit(f"ios_native_sdk: {item!r} is not id@version")
+        if mod_id == "hello":
+            sys.exit("ios_native_sdk: hello is already built into this app")
         if mod_id in (a[0] for a in asked):
             sys.exit(f"ios_native_sdk: {mod_id} is named twice")
         asked.append((mod_id, version))
@@ -457,6 +460,7 @@ def self_test() -> None:
     assert (p["api"], p["hooks"]) == ("mod_api", "crate::hud::hooks"), p
     assert 'mod_api = { package = "horizon-mod-api", path = ' in package_manifest(p)
     text = built_mods([p])
+    assert 'id: "hello"' in text and "hello_mod::entry()" in text
     assert 'id: "zoom"' in text and "hmod_zoom::horizon_pe_entry::entry()" in text and "Side::Client" in text
     refused = [
         package(manifest + "[[native.mixin]]\ntarget = \"x\"\n", cargo),

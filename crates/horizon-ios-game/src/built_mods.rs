@@ -23,6 +23,7 @@ pub fn built() -> (
     let packages = horizon_mod_package::runtime::Runtime::load(&program, BUILT)
         .unwrap_or_else(|error| panic!("Horizon: built-in Hello mod package failed validation: {error}"));
 
+    eprintln!("Horizon: mods built into this app: hello 0.1.0");
     (
         vec![hello_mod::entry()],
         Vec::new(),
