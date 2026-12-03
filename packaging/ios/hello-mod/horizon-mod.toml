@@ -4,8 +4,8 @@ version = "0.1.0"
 description = "Greets players when they join a world or server."
 authors = ["Horizon PE"]
 api = "0.2"
-side = "client"
-capabilities = ["chat", "players"]
+side = "server"
+capabilities = ["players"]
 
 [native]
 game = "26.3"
