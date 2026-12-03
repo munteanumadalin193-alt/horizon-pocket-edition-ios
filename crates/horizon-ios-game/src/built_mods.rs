@@ -5,7 +5,7 @@ static BUILT: &[mod_platform::__private::native::BuiltMod] =
     &[mod_platform::__private::native::BuiltMod {
         id: "hello",
         version: "0.1.0",
-        side: Side::Client,
+        side: Side::Server,
     }];
 
 /// The mod entries and validated adjacent packages for `horizon_mod_host::load_code`.
