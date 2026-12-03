@@ -89,15 +89,24 @@ function github({
       const name = searchParams.get("name");
       return Response.json({ artifacts: artifacts.filter((a) => a.name === name) });
     }
+    // GitHub's `event` filter lists a run only once its index has it (`listedByEvent: false`: not
+    // yet, as on 2026-12-02 for hours); the plain list has every run at once.
+    const listed = (list) => {
+      const event = searchParams.get("event");
+      if (!event) return list;
+      return list.filter(
+        (r) => r.listedByEvent !== false && (r.event ?? "workflow_dispatch") === event,
+      );
+    };
     if (pathname === `${base}/workflows/${WORKFLOW}/runs`) {
-      return Response.json({ workflow_runs: runs });
+      return Response.json({ workflow_runs: listed(runs) });
     }
     if (pathname === `${base}/workflows/${WORKFLOW}/dispatches`) {
       return new Response(null, { status: dispatch });
     }
     if (pathname === `${base}/workflows/${BUILDER}/runs`) {
       if (builderRuns === null) return new Response("not found", { status: 404 });
-      return Response.json({ workflow_runs: builderRuns });
+      return Response.json({ workflow_runs: listed(builderRuns) });
     }
     if (pathname === `${base}/workflows/${BUILDER}/dispatches`) {
       return new Response(null, { status: builderDispatch });
@@ -1235,4 +1244,32 @@ test("a player who waits for another's build is noted once, however often the ap
   }
   assert.equal(e.LIMITS.map.get(`s:${key}`), "1");
   assert.equal(writes, 1);
+});
+
+test("a build GitHub's event filter does not list yet is found: not said to wait, not started again", async () => {
+  const key = await buildKey(TAG, MODS);
+  // Being made, but not yet in GitHub's filtered list; and a run of another kind with its name.
+  const making = {
+    id: 51,
+    display_title: `mod-build ${key}`,
+    event: "workflow_dispatch",
+    status: "in_progress",
+    run_started_at: "2026-11-24T12:01:00Z",
+    created_at: "2026-11-24T12:00:30Z",
+    listedByEvent: false,
+  };
+  const other = { ...making, id: 52, event: "push", status: "queued", listedByEvent: true };
+  const g = github({ builder: { ref: "main", tags: [TAG] }, builderRuns: [other, making] });
+  const e = env();
+  e.LIMITS.map.set(`w:${key}`, "b");
+  const read = await handle(get(`/v1/build/${key}`), e, g.fetcher, NOW + 600_000);
+  assert.deepEqual(await read.json(), { key, state: "building", since: "2026-11-24T12:01:00Z" });
+  // Asked for again (the app, or another player): found, joined, not started a second time.
+  const again = await handle(asking(MODS), e, g.fetcher, NOW + 600_000);
+  assert.equal((await again.json()).state, "building");
+  assert.equal(posts(g.asked).filter((a) => a.pathname.endsWith("/dispatches")).length, 0);
+  // Asked without GitHub's filter.
+  for (const a of g.asked.filter((a) => a.pathname.endsWith("/runs"))) {
+    assert.equal(new URL(`https://x${a.pathname}`).searchParams.get("event"), null);
+  }
 });

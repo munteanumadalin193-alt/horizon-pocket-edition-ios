@@ -380,6 +380,18 @@ impl ResourceSource {
                 Err(error) if error.kind() == io::ErrorKind::NotFound => fs::read(root.join(name)),
                 read => read,
             },
+            // Horizon PE: through a merged list of packs (a server's or a chosen pack loaded,
+            // `packs::resources`) to the layer the file is in, which asks its disk the same way:
+            // the downloaded touch controls are listed from the game folder's disk, and read
+            // only as `read` read them, the pack's GUI atlas lacked them and the controls drew
+            // their stand-in art (the owner's report on CubeCraft, 2026-12-02).
+            Storage::Index(files) if stays_inside(name) => match files.get(name).map(|r| &r.0) {
+                Some(ResourceStorage::File { source, name }) => source.read_loose(name),
+                _ => self.read(name),
+            },
+            Storage::Prefix { source, prefix } if stays_inside(name) => {
+                source.read_loose(&format!("{prefix}{name}"))
+            }
             _ => self.read(name),
         }
     }
@@ -920,6 +932,58 @@ mod tests {
                 .list("assets/demo/sounds/")
                 .contains(&sound.to_owned())
         );
+    }
+
+    /// Horizon PE: a file put in a prepared folder after its data file was written (Starling's
+    /// downloaded touch controls) is read loose through a merged list of packs and a prefix as
+    /// from the folder itself; `read` still reports it missing; the rest reads as ever.
+    #[test]
+    fn a_loose_file_is_read_through_a_merged_list_as_from_its_folder() {
+        let fixture = Fixture::new();
+        fs::write(fixture.0.join("horizon-resources.json"), b"{}").unwrap();
+        let prepared = "assets/demo/textures/prepared.png";
+        let path = fixture.0.join(prepared);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, b"prepared").unwrap();
+        horizon_core::prepared_files::write(&fixture.0).unwrap();
+        let loose = "assets/demo/textures/loose.png";
+        fs::write(fixture.0.join(loose), b"loose").unwrap();
+        let folder = ResourceSource::directory(fixture.0.clone());
+        assert_eq!(folder.read_loose(loose).unwrap(), b"loose");
+        // A merged list of packs: the folder's files by name, and a pack's own bytes.
+        let merged = ResourceSource::indexed(BTreeMap::from([
+            (
+                prepared.to_owned(),
+                Resource::file(folder.clone(), prepared.to_owned()),
+            ),
+            (
+                loose.to_owned(),
+                Resource::file(folder.clone(), loose.to_owned()),
+            ),
+            (
+                "assets/demo/pack.txt".to_owned(),
+                Resource::bytes(b"pack".to_vec()),
+            ),
+        ]));
+        assert_eq!(
+            merged.read(loose).unwrap_err().kind(),
+            io::ErrorKind::NotFound
+        );
+        assert_eq!(merged.read_loose(loose).unwrap(), b"loose");
+        assert_eq!(merged.read_loose(prepared).unwrap(), b"prepared");
+        assert_eq!(merged.read_loose("assets/demo/pack.txt").unwrap(), b"pack");
+        assert_eq!(
+            merged
+                .read_loose("assets/demo/missing.png")
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::NotFound
+        );
+        assert!(merged.read_loose("assets/../escape.png").is_err());
+        // Under a prefix (a subdirectory of the merged list).
+        let under = merged.subdirectory("assets/demo").unwrap();
+        assert_eq!(under.read_loose("textures/loose.png").unwrap(), b"loose");
+        assert_eq!(under.read_loose("pack.txt").unwrap(), b"pack");
     }
 
     #[test]

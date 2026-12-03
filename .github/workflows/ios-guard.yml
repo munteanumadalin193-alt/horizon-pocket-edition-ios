@@ -148,7 +148,10 @@ jobs:
           # A phone's shader packs: terrain's depth pass and its two parts in one program
           # (Starling's fix after 0.9.0, which drew terrain without the pack).
           cargo test -p horizon-shaders --lib -- the_prepass_output_goes_past_the_varyings
-          cargo test -p horizon-client-render --lib -- auth:: android_controls keypad:: a_finger_scrolls_from_a_cycle_button_and_drags_a_slider an_ios_screen_reports_its_white_and_headroom hotbar_touch_is_generous_and_slides the_mods_pages_top_is_drawn_in_titled_parts the_native_game_page_says_which_game_runs the_compact_layout_is_kept_where_its_records_are_read
+          cargo test -p horizon-client-render --lib -- auth:: android_controls keypad:: a_finger_scrolls_from_a_cycle_button_and_drags_a_slider an_ios_screen_reports_its_white_and_headroom hotbar_touch_is_generous_and_slides the_mods_pages_top_is_drawn_in_titled_parts the_native_game_page_says_which_game_runs the_compact_layout_is_kept_where_its_records_are_read downloaded_controls_
+          # A server's pack loaded keeps the downloaded touch controls (read loose through the
+          # merged list of packs).
+          cargo test -p horizon-assets --lib -- a_loose_file_is_read_through_a_merged_list_as_from_its_folder
           # Every older mod's file may be downloaded by the Catalog, from wherever its entry says.
           cargo test -p starling-catalog --test catalog -- every_older_mod_file_the_ios_catalog_lists_may_be_downloaded
           # Every older mod's file, its authors' fetched, through the Catalog's install check.

@@ -278,14 +278,18 @@ async function artifact(api, key) {
 }
 
 /// The newest run of `workflow` for this key, among the workflow's last hundred.
+///
+/// Horizon PE: the plain list, filtered here. GitHub's own `event=workflow_dispatch` filter can lag
+/// hours behind (2026-12-02: its newest run was from the morning): a build it did not list was
+/// taken for none, the app said it waited in line while it was being made, and the same mods were
+/// started again. The plain list is current. Only runs asked for (a dispatch) count.
 async function runOf(api, key, workflow) {
-  const response = await api(
-    `/actions/workflows/${workflow}/runs?event=workflow_dispatch&per_page=100`,
-  );
+  const response = await api(`/actions/workflows/${workflow}/runs?per_page=100`);
   // The builder's workflow may not be there (a repository that never had it): then it has no runs.
   if (response.status === 404 && workflow === BUILDER) return null;
   if (!response.ok) throw new Error(`GitHub answered ${response.status} for the builds`);
-  const { workflow_runs: runs = [] } = await response.json();
+  const { workflow_runs: all = [] } = await response.json();
+  const runs = all.filter((r) => (r.event ?? "workflow_dispatch") === "workflow_dispatch");
   const found = runs.find((r) => r.display_title === `mod-build ${key}`) ?? null;
   if (!found) return null;
   // The builds ahead of it: players' builds of this workflow asked for before it that are not

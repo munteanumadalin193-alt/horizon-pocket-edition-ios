@@ -5225,6 +5225,48 @@ texture=wide",
         assert_eq!(atlas.sprites["starling:gui/sprites/touch/pause"].w, 32);
         let _ = fs::remove_dir_all(root);
     }
+    /// Horizon PE: the same downloaded controls with a server's pack loaded (the game's files and
+    /// the pack merged into one list by `packs::resources`, as on joining a server that sends
+    /// one): still in the atlas, not left to their stand-in art (the owner's report on CubeCraft,
+    /// 2026-12-02), and the pack's own textures beside them.
+    #[test]
+    fn downloaded_controls_stay_in_the_atlas_with_a_server_pack_loaded() {
+        let temp =
+            std::env::temp_dir().join(format!("horizon-control-pack-{}", std::process::id()));
+        let (root, pack_dir) = (temp.join("game"), temp.join("pack"));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("horizon-resources.json"), b"{}").unwrap();
+        write_png(&root, "gui/sprites/widget/button", 200, 20);
+        horizon_core::prepared_files::write(&root).unwrap();
+        write_png(&root, "gui/bedrock/gui", 256, 256);
+        write_png(&root, "gui/bedrock/ui/attack", 32, 32);
+        let utilities = root.join("assets/starling/textures/gui/sprites/touch");
+        fs::create_dir_all(&utilities).unwrap();
+        fs::copy(
+            root.join("assets/minecraft/textures/gui/bedrock/ui/attack.png"),
+            utilities.join("pause.png"),
+        )
+        .unwrap();
+        // The server's pack: textures of its own, none of the controls'.
+        write_png(&pack_dir, "gui/pause_screen", 512, 256);
+        fs::write(
+            pack_dir.join("pack.mcmeta"),
+            br#"{"pack":{"pack_format":99,"description":"a server's"}}"#,
+        )
+        .unwrap();
+        let pack = crate::packs::Pack::mod_layer(
+            "server".into(),
+            crate::packs::Source::Dir(pack_dir.clone()),
+        );
+        let merged =
+            crate::packs::resources(ResourceSource::directory(root.clone()), &[pack]).unwrap();
+        let atlas = HudAtlas::build(&merged).unwrap();
+        assert_eq!(atlas.sprites["gui/bedrock/gui"].w, 256);
+        assert_eq!(atlas.sprites["gui/bedrock/ui/attack"].h, 32);
+        assert_eq!(atlas.sprites["starling:gui/sprites/touch/pause"].w, 32);
+        assert_eq!(atlas.sprites["gui/pause_screen"].w, 512);
+        let _ = fs::remove_dir_all(temp);
+    }
     #[test]
     fn a_pack_texture_keeps_the_default_textures_gui_size() {
         let temp = std::env::temp_dir().join(format!("horizon-gui-size-{}", std::process::id()));
