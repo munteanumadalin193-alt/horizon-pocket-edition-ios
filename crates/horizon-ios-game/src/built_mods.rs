@@ -9,26 +9,23 @@ static BUILT: &[mod_platform::__private::native::BuiltMod] =
     }];
 
 /// The mod entries and validated adjacent packages for `horizon_mod_host::load_code`.
+///
+/// Do not silently turn a broken built-in package into an unmodded app: that made the
+/// Mods page's native-mods.json banner say "1 mod" while the loader had no package to
+/// register. Fail at startup with the package path and validation error instead.
 pub fn built() -> (
     Vec<mod_platform::ModEntry>,
     Vec<horizon_mod_host::SlotListener>,
     horizon_mod_package::runtime::Runtime,
 ) {
-    let packages = std::env::current_exe()
-        .map_err(|error| error.to_string())
-        .and_then(|program| {
-            horizon_mod_package::runtime::Runtime::load(&program, BUILT)
-                .map_err(|error| error.to_string())
-        });
-    match packages {
-        Ok(packages) => (
-            vec![hello_mod::entry()],
-            Vec::new(),
-            packages,
-        ),
-        Err(error) => {
-            eprintln!("Horizon: the Hello mod is left out: {error}");
-            Default::default()
-        }
-    }
+    let program = std::env::current_exe()
+        .unwrap_or_else(|error| panic!("Horizon: cannot locate the app executable for built-in mods: {error}"));
+    let packages = horizon_mod_package::runtime::Runtime::load(&program, BUILT)
+        .unwrap_or_else(|error| panic!("Horizon: built-in Hello mod package failed validation: {error}"));
+
+    (
+        vec![hello_mod::entry()],
+        Vec::new(),
+        packages,
+    )
 }
