@@ -1,16 +1,17 @@
-//! Hello: greet each player when they join a world or server.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Hello: greet the local player when the client joins a world or server.
+use mod_api::{self, ClientHost, ClientPlayerLoggingInEvent, Hooks, Text};
 
 #[derive(Default)]
 struct HelloMod;
 
 #[mod_api::horizon_mod]
 impl Hooks for HelloMod {
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        let line = format!("Hello, {}!", event.name);
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(line));
-        }
+    fn client_player_logging_in(
+        &self,
+        host: &mut dyn ClientHost,
+        _event: &mut ClientPlayerLoggingInEvent,
+    ) {
+        let _ = host.chat_line(Text::literal("Hello!"));
     }
 }
 
