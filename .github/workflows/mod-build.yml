@@ -12,7 +12,7 @@ run-name: mod-build ${{ inputs.key }}
 # another build's name. The build has no secret and may only read the repository.
 #
 # When this file or what it runs changes on a branch, it tests itself: the same build, at the
-# branch, with the first mod of packaging/ios/catalog-buildable.json, started in the Simulator too.
+# branch, with the first mod of packaging/ios/catalog-buildable.json.
 on:
   workflow_dispatch:
     inputs:
@@ -184,5 +184,4 @@ jobs:
       # The longest GitHub keeps a build's file: the same mods asked for again within that time
       # are this build, at once.
       retention: 90
-      # A player's build is not started in the Simulator (they wait on it); the workflow's test is.
-      simulator: ${{ github.event_name == 'push' || inputs.self_test == true }}
+      # Use the iOS workflow's default: no Simulator runner.

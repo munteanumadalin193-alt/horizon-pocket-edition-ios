@@ -32,7 +32,7 @@ on:
       simulator:
         description: Also build and start the app in the ARM64 iOS Simulator
         type: boolean
-        default: true
+        default: false
       older_mods:
         description: "Of `mods`, the player's older-format mods (ids, spaces): listed apart in the app"
         type: string
@@ -448,7 +448,7 @@ jobs:
   simulator:
     needs: stage
     # Not for the mod builds service's builds (mod-build.yml), which a player waits on.
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (inputs.simulator || github.event_name == 'push') }}
+    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && inputs.simulator }}
     runs-on: macos-26
     timeout-minutes: 180
     env:
