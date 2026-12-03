@@ -303,19 +303,6 @@ jobs:
           mkdir -p "$app/horizon-native-mods/hello/src"
           cp packaging/ios/hello-mod/src/lib.rs "$app/horizon-native-mods/hello/src/lib.rs"
           sed "s/@HORIZON_BUILD_COMMIT@/$GITHUB_SHA/" packaging/ios/hello-mod/horizon-mod.toml > "$app/horizon-native-mods/hello/horizon-mod.toml"
-          # Fail the IPA build if any file required by Runtime::load is absent or mismatched.
-          test -s "$app/horizon-native-mods/hello/Cargo.toml"
-          test -s "$app/horizon-native-mods/hello/src/lib.rs"
-          test -s "$app/horizon-native-mods/hello/horizon-mod.toml"
-          python3 - "$app/horizon-native-mods/hello/horizon-mod.toml" "$app/native-mods.json" "$GITHUB_SHA" <<'PY'
-          import json, pathlib, sys, tomllib
-          manifest = tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-          inventory = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
-          assert (manifest.get("id"), manifest.get("version"), manifest.get("side")) == ("hello", "0.1.0", "client"), manifest
-          assert manifest.get("native", {}).get("horizon") == sys.argv[3], manifest.get("native")
-          assert any(m.get("id") == "hello" and m.get("version") == "0.1.0" for m in inventory.get("mods", [])), inventory
-          print("Validated Hello package and built-in inventory")
-          PY
           # The version project.yml sets, as iOS and the sideloading apps will show it.
           shown=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
           id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
@@ -341,6 +328,19 @@ jobs:
               mods.append({"id": "hello", "version": "0.1.0"})
           info["commit"] = commit
           destination.write_text(json.dumps(info, indent=1) + "\n", encoding="utf-8")
+          PY
+          # Fail the IPA build if any file required by Runtime::load is absent or mismatched.
+          test -s "$app/horizon-native-mods/hello/Cargo.toml"
+          test -s "$app/horizon-native-mods/hello/src/lib.rs"
+          test -s "$app/horizon-native-mods/hello/horizon-mod.toml"
+          python3 - "$app/horizon-native-mods/hello/horizon-mod.toml" "$app/native-mods.json" "$GITHUB_SHA" <<'PY'
+          import json, pathlib, sys, tomllib
+          manifest = tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+          inventory = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+          assert (manifest.get("id"), manifest.get("version"), manifest.get("side")) == ("hello", "0.1.0", "client"), manifest
+          assert manifest.get("native", {}).get("horizon") == sys.argv[3], manifest.get("native")
+          assert any(m.get("id") == "hello" and m.get("version") == "0.1.0" for m in inventory.get("mods", [])), inventory
+          print("Validated Hello package and built-in inventory")
           PY
           # The player's older-format mods, in a list of their own (the mod builder writes the
           # same): the next build asks for them again, the edition's own are not asked for.
