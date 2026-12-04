@@ -231,6 +231,9 @@ jobs:
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
             | tee "$RUNNER_TEMP/catalog-mods.json"
+      - name: Stage branch-local Cave Dweller
+        if: ${{ github.ref_name == 'cave-dweller-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: python3 tools/ios_cave_dweller.py "$RUNNER_TEMP/catalog"
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
@@ -402,6 +405,14 @@ jobs:
         with:
           shared-key: ios-lint-${{ env.IOS_TARGET }}
           cache-on-failure: true
+      - name: Stage branch-local Cave Dweller
+        if: ${{ github.ref_name == 'cave-dweller-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: python3 tools/ios_cave_dweller.py "$RUNNER_TEMP/catalog"
+      - name: Check and test Cave Dweller
+        if: ${{ github.ref_name == 'cave-dweller-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: |
+          cargo check --target "$IOS_TARGET" -p hmod-cave_dweller
+          cargo test -p hmod-cave_dweller --lib
       - name: Lint the game for iOS
         run: |
           cargo clippy --keep-going --target "$IOS_TARGET" -p horizon-ios-game \
@@ -461,6 +472,9 @@ jobs:
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
             | tee "$RUNNER_TEMP/catalog-mods.json"
+      - name: Stage branch-local Cave Dweller
+        if: ${{ github.ref_name == 'cave-dweller-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: python3 tools/ios_cave_dweller.py "$RUNNER_TEMP/catalog"
       - name: Build the game for the Simulator
         run: cargo build --release --keep-going --target "$IOS_TARGET" -p horizon-ios-game
       # It starts while the app is bundled, a head start on its own start (which took 2 to 12
