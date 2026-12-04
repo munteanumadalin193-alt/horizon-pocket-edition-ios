@@ -4,7 +4,7 @@ use mod_platform::Side;
 static BUILT: &[mod_platform::__private::native::BuiltMod] =
     &[mod_platform::__private::native::BuiltMod {
         id: "hello",
-        version: "0.1.0",
+        version: "0.2.0",
         side: Side::Client,
     }];
 
@@ -23,7 +23,7 @@ pub fn built() -> (
     let packages = horizon_mod_package::runtime::Runtime::load(&program, BUILT)
         .unwrap_or_else(|error| panic!("Horizon: built-in Hello mod package failed validation: {error}"));
 
-    eprintln!("Horizon: mods built into this app: hello 0.1.0");
+    eprintln!("Horizon: mods built into this app: hello 0.2.0");
     (
         vec![hello_mod::entry()],
         Vec::new(),
