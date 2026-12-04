@@ -187,7 +187,7 @@ mod tests {
         let f = Fixture::new("ios-hello");
         const HELLO: &[BuiltMod] = &[BuiltMod {
             id: "hello",
-            version: "0.1.0",
+            version: "0.2.0",
             side: Side::Client,
         }];
         let path = f.0.join(NATIVE_DIR).join("hello");
