@@ -325,7 +325,7 @@ jobs:
           info = json.loads(staged.read_text(encoding="utf-8")) if staged.is_file() else {"commit": commit, "mods": []}
           mods = info.setdefault("mods", [])
           if not any(mod.get("id") == "hello" for mod in mods):
-              mods.append({"id": "hello", "version": "0.1.0"})
+              mods.append({"id": "hello", "version": "0.2.0"})
           info["commit"] = commit
           destination.write_text(json.dumps(info, indent=1) + "\n", encoding="utf-8")
           PY
@@ -337,10 +337,10 @@ jobs:
           import json, pathlib, sys, tomllib
           manifest = tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
           inventory = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
-          assert (manifest.get("id"), manifest.get("version"), manifest.get("side")) == ("hello", "0.1.0", "client"), manifest
+          assert (manifest.get("id"), manifest.get("version"), manifest.get("side")) == ("hello", "0.2.0", "client"), manifest
           assert manifest.get("capabilities") == ["registries"], manifest
           assert manifest.get("native", {}).get("horizon") == sys.argv[3], manifest.get("native")
-          assert any(m.get("id") == "hello" and m.get("version") == "0.1.0" for m in inventory.get("mods", [])), inventory
+          assert any(m.get("id") == "hello" and m.get("version") == "0.2.0" for m in inventory.get("mods", [])), inventory
           print("Validated Hello package and built-in inventory")
           PY
           # The player's older-format mods, in a list of their own (the mod builder writes the
@@ -538,4 +538,4 @@ jobs:
       - name: Start it in the Simulator
         env:
           CATALOG_MODS: ${{ inputs.catalog_mods }}
-        run: bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "hello@0.1.0${CATALOG_MODS:+,$CATALOG_MODS}"
+        run: bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "hello@0.2.0${CATALOG_MODS:+,$CATALOG_MODS}"
