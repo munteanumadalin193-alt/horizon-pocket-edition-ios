@@ -1,6 +1,8 @@
 //! Per-mob encounter behavior using the native goal selector and navigation.
 use mod_api::{EntityPart, Goal, GoalContext, GoalFlags, GoalRegistrar};
 
+use crate::gaze;
+
 const STARE_TICKS: u32 = 100;
 const FLEE_TICKS: u32 = 100;
 const FLEE_DELAY: u32 = 10;
@@ -70,11 +72,16 @@ impl Goal for Encounter {
     }
 
     fn start(&mut self, cx: &mut GoalContext<'_>) {
-        self.phase = match cx.random().next_int_bound(3).unwrap_or(0) {
+        let watched = cx.mob().target(cx.host()).is_some_and(|target| {
+            gaze::watching(cx.host(), target, cx.mob().entity()) == Some(true)
+        });
+        self.phase = if watched {
+            Phase::Stare(STARE_TICKS)
+        } else { match cx.random().next_int_bound(3).unwrap_or(0) {
             0 => Phase::Chase,
             1 => Phase::Stare(STARE_TICKS),
             _ => Phase::Flee(FLEE_TICKS + FLEE_DELAY),
-        };
+        }};
         cx.stop_navigation();
     }
 
@@ -111,9 +118,20 @@ impl Goal for Encounter {
             }
             _ => {}
         }
-        let reroll = matches!(self.phase, Phase::Stare(1))
-            && cx.random().next_int_bound(10).unwrap_or(0) == 0;
-        self.phase = self.phase.advance(reroll);
+        let watched = cx.mob().target(cx.host()).and_then(|target| {
+            gaze::watching(cx.host(), target, cx.mob().entity())
+        });
+        // Once the stare clock expires, wait for the player to look away,
+        // unless the original encounter's random reroll ends the stare.
+        if self.phase == Phase::Stare(1) && watched == Some(true) {
+            if cx.random().next_int_bound(10).unwrap_or(9) == 0 {
+                self.phase = Phase::Chase;
+            }
+        } else {
+            let reroll = matches!(self.phase, Phase::Stare(1))
+                && cx.random().next_int_bound(10).unwrap_or(9) == 0;
+            self.phase = self.phase.advance(reroll);
+        }
     }
 
     fn stop(&mut self, cx: &mut GoalContext<'_>) {

@@ -5,6 +5,7 @@ use mod_api::{
 };
 
 mod ai;
+mod gaze;
 
 const ENTITY: &str = "cave_dweller:cave_dweller";
 
@@ -15,6 +16,18 @@ struct CaveDweller;
 impl Hooks for CaveDweller {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         registrar.entity_part(ENTITY, ai::DwellerGoals);
+    }
+
+    fn entity_tick_post(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::EntityTickPostEvent<'_>,
+    ) {
+        if event.kind == ENTITY {
+            if let Some(entity) = host.entity(event.entity) {
+                gaze::tick(host, entity);
+            }
+        }
     }
 
     fn mob_spawn_position_check(
