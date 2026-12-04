@@ -7,6 +7,7 @@ use mod_api::{
 mod ai;
 mod gaze;
 mod traversal;
+mod spawning;
 
 const ENTITY: &str = "cave_dweller:cave_dweller";
 
@@ -32,6 +33,12 @@ impl Hooks for CaveDweller {
         }
     }
 
+    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
+        if let mod_api::HostSide::Server(host) = host {
+            spawning::tick(host, event.level);
+        }
+    }
+
     fn mob_spawn_position_check(
         &self,
         _: &dyn Host,
@@ -39,7 +46,6 @@ impl Hooks for CaveDweller {
     ) {
         if event.kind == ENTITY
             && event.reason == SpawnReason::Natural
-            && event.pos[1] >= 40.0
         {
             *event.result = SpawnCheck::Fail;
         }
