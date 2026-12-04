@@ -1,22 +1,23 @@
-# Cave Dweller — initial native port
+# Cave Dweller — native port in development
 
-This is an experimental, unbuilt source package, not an installable iOS release.
-Gameplay reference: the supplied Cave Dweller 1.2.1 source archive, commit
-d3c6bc8ab20321acfc282b6dcb04665e55fdda87. Original project credited to Gargin
-and cadentem; the source archive declares MIT.
+Source reference: SiverDX/cave_dweller, revision
+d3c6bc8ab20321acfc282b6dcb04665e55fdda87 (1.2.1). See LICENSE.
 
-The entity definition uses the supported zombie template and overrides the
-three attributes from the original configuration that are supported by that
-template. The goal is an initial five-second stare phase after acquiring a
-target; the template still owns target acquisition, melee and other behavior.
-The original spawn timer, dimensions, stalking, flee logic, climbing,
-crawling, custom rendering and animation playback are not implemented.
-The original sound slots are muted until the correct asset pack is integrated.
+Run `python3 native-mods/cave_dweller/fetch_assets.py` from the repository root
+to retrieve the pinned media before staging the package.
 
-This crate has its own workspace, following the native source-package layout.
-It has not been added to the iOS executable or public mod catalog. Build and
-runtime verification remain required before enabling it in an IPA.
-The original Java archive is not committed. Use the 1.2.1 source assets
-rather than mixing them with the older 0.1.1 JAR.
+The zombie-backed entity has custom health, damage and movement attributes,
+a randomized stare/flee/chase encounter, ordinary native sound slots and a
+low-weight Overworld spawn modifier with an altitude filter. Chase delegates
+to the template's melee goals. Flee uses a retreat destination, not the Java
+short-path algorithm. These are approximations, not parity with the original.
+The original sight-angle and invisibility detection, disappearance, chase
+timeout, calm timer, skylight check, phase-specific sounds, custom dimensions,
+crawling and climbing remain unimplemented. The model and animation files
+are source assets only; no renderer consumes them yet.
+
+The package has not been compiled or staged into the iOS executable. The
+ordinary workflow does not yet build it. Do not distribute it as a finished
+port.
 
 Entity ID: `cave_dweller:cave_dweller`.

@@ -1,7 +1,12 @@
-//! Native Cave Dweller prototype for Horizon 26.3.
-use mod_api::{Hooks, Registrar, RegistrationContext};
+//! Native Cave Dweller behavior and spawn registration.
+use mod_api::{
+    Hooks, Host, MobSpawnPositionCheckEvent, Registrar, RegistrationContext, SpawnCheck,
+    SpawnReason,
+};
 
 mod ai;
+
+const ENTITY: &str = "cave_dweller:cave_dweller";
 
 #[derive(Default)]
 struct CaveDweller;
@@ -9,7 +14,20 @@ struct CaveDweller;
 #[mod_api::horizon_mod]
 impl Hooks for CaveDweller {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
-        registrar.entity_part("cave_dweller:cave_dweller", ai::DwellerGoals);
+        registrar.entity_part(ENTITY, ai::DwellerGoals);
+    }
+
+    fn mob_spawn_position_check(
+        &self,
+        _: &dyn Host,
+        event: &mut MobSpawnPositionCheckEvent<'_>,
+    ) {
+        if event.kind == ENTITY
+            && event.reason == SpawnReason::Natural
+            && event.pos[1] >= 40.0
+        {
+            *event.result = SpawnCheck::Fail;
+        }
     }
 }
 

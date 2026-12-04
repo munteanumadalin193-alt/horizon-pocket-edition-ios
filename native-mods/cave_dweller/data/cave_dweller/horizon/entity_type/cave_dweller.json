@@ -6,9 +6,9 @@
     "minecraft:movement_speed": 0.5
   },
   "sounds": {
-    "ambient": "none",
-    "hurt": "none",
-    "death": "none",
-    "step": "none"
+    "ambient": "cave_dweller:ambient",
+    "hurt": "cave_dweller:hurt",
+    "death": "cave_dweller:dweller_death",
+    "step": "cave_dweller:step"
   }
 }
