@@ -39,6 +39,8 @@ def main():
         target = ROOT / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+        if name == "textures/entity/cave_dweller_texture.png":
+            (target.parent / "cave_dweller.png").write_bytes(data)
         hashes[name] = hashlib.sha256(data).hexdigest()
     print(json.dumps(hashes, indent=2, sort_keys=True))
 

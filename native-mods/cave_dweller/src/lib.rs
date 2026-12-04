@@ -8,6 +8,7 @@ mod ai;
 mod gaze;
 mod traversal;
 mod spawning;
+mod visual;
 
 const ENTITY: &str = "cave_dweller:cave_dweller";
 
@@ -16,6 +17,10 @@ struct CaveDweller;
 
 #[mod_api::horizon_mod]
 impl Hooks for CaveDweller {
+    fn register_entity_renderers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
+        event.renderers.register(ENTITY.into(), std::sync::Arc::new(visual::DwellerRenderer));
+    }
+
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         registrar.entity_part(ENTITY, ai::DwellerGoals);
     }
