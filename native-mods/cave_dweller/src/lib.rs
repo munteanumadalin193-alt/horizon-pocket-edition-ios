@@ -6,6 +6,7 @@ use mod_api::{
 
 mod ai;
 mod gaze;
+mod traversal;
 
 const ENTITY: &str = "cave_dweller:cave_dweller";
 
@@ -25,6 +26,7 @@ impl Hooks for CaveDweller {
     ) {
         if event.kind == ENTITY {
             if let Some(entity) = host.entity(event.entity) {
+                traversal::tick(host, entity);
                 gaze::tick(host, entity);
             }
         }
