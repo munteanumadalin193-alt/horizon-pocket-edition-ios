@@ -5,7 +5,7 @@ description = "Greets the local player when joining a world or server."
 authors = ["Horizon PE"]
 api = "0.2"
 side = "client"
-capabilities = ["chat", "players"]
+capabilities = ["registries"]
 
 [native]
 game = "26.3"

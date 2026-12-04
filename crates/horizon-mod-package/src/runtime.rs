@@ -183,6 +183,30 @@ mod tests {
     }
 
     #[test]
+    fn bundled_ios_hello_package_passes_runtime_validation() {
+        let f = Fixture::new("ios-hello");
+        const HELLO: &[BuiltMod] = &[BuiltMod {
+            id: "hello",
+            version: "0.1.0",
+            side: Side::Client,
+        }];
+        let path = f.0.join(NATIVE_DIR).join("hello");
+        std::fs::create_dir_all(path.join("src")).unwrap();
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../packaging/ios/hello-mod");
+        for file in ["Cargo.toml", "src/lib.rs"] {
+            std::fs::copy(source.join(file), path.join(file)).unwrap();
+        }
+        let manifest = std::fs::read_to_string(source.join("horizon-mod.toml"))
+            .unwrap()
+            .replace("@HORIZON_BUILD_COMMIT@", &"a".repeat(40));
+        std::fs::write(path.join("horizon-mod.toml"), manifest).unwrap();
+        let runtime = Runtime::load(&f.0.join("HorizonPE"), HELLO).unwrap();
+        assert_eq!(runtime.packages()[0].manifest.id, "hello");
+        assert!(runtime.packages()[0].manifest.native.is_some());
+    }
+
+    #[test]
     fn packages_follow_the_executable_and_manifest_not_cargo_identity() {
         let f = Fixture::new("identity");
         for expected in BUILT {

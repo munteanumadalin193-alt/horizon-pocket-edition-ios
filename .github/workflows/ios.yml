@@ -338,6 +338,7 @@ jobs:
           manifest = tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
           inventory = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
           assert (manifest.get("id"), manifest.get("version"), manifest.get("side")) == ("hello", "0.1.0", "client"), manifest
+          assert manifest.get("capabilities") == ["registries"], manifest
           assert manifest.get("native", {}).get("horizon") == sys.argv[3], manifest.get("native")
           assert any(m.get("id") == "hello" and m.get("version") == "0.1.0" for m in inventory.get("mods", [])), inventory
           print("Validated Hello package and built-in inventory")
@@ -436,6 +437,8 @@ jobs:
         with:
           shared-key: ios-lint-${{ env.IOS_TARGET }}
           cache-on-failure: true
+      - name: Validate Hello with the native package loader
+        run: cargo test -p horizon-mod-package bundled_ios_hello_package_passes_runtime_validation
       - name: Lint the game for iOS
         run: |
           cargo clippy --keep-going --target "$IOS_TARGET" -p horizon-ios-game \
