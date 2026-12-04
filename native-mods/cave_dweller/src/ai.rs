@@ -1,5 +1,5 @@
 //! Per-mob encounter behavior using the native goal selector and navigation.
-use mod_api::{EntityPart, Goal, GoalContext, GoalFlags, GoalRegistrar};
+use mod_api::{EntityPart, Goal, GoalContext, GoalFlags, GoalRegistrar, RandomSource};
 
 use crate::gaze;
 

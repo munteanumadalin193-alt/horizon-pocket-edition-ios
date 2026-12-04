@@ -84,7 +84,7 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
     }
     let Some(entities) = level.all_entities(host) else { return };
     let active = entities.iter().filter(|entity| {
-        entity.kind(host).and_then(|kind| kind.id(host)).is_some_and(|id| id.as_str() == crate::ENTITY)
+        entity.kind(host).is_some_and(|kind| host.entity_type_key_id(kind) == crate::ENTITY)
     }).count();
     if !under_cap(active) {
         return;

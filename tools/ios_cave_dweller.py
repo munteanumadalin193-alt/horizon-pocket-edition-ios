@@ -10,7 +10,7 @@ import ios_native_sdk as sdk
 def main():
     out = Path(sys.argv[1]).resolve()
     source = sdk.ROOT / "native-mods" / "cave_dweller"
-    subprocess.run([sys.executable, str(source / "fetch_assets.py")], check=True)
+    subprocess.run([sys.executable, str(source / "fetch_assets.py")], check=True, stdout=sys.stderr)
     files = {}
     for name in ("Cargo.toml", "horizon-mod.toml", "LICENSE"):
         files[name] = (source / name).read_bytes()

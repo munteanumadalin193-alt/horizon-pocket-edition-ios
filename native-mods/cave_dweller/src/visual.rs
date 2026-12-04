@@ -36,14 +36,14 @@ fn bone(draw:&mut dyn BlockEntityDrawContext, index:usize, clip:&Clip, t:f32, ti
     let mut ok=true;
     for c in b.cubes {
         draw.push(); rotate(draw,c.rotation,c.pivot);
-        let [x,y,z]=blocks(c.origin); let [X,Y,Z]=blocks(add(c.origin,c.size));
+        let [x,y,z]=blocks(c.origin); let [x1,y1,z1]=blocks(add(c.origin,c.size));
         let faces=[
-            [[X,Y,z],[X,y,z],[x,y,z],[x,Y,z]],
-            [[x,Y,Z],[x,y,Z],[X,y,Z],[X,Y,Z]],
-            [[x,Y,z],[x,y,z],[x,y,Z],[x,Y,Z]],
-            [[X,Y,Z],[X,y,Z],[X,y,z],[X,Y,z]],
-            [[x,Y,z],[x,Y,Z],[X,Y,Z],[X,Y,z]],
-            [[x,y,Z],[x,y,z],[X,y,z],[X,y,Z]],
+            [[x1,y1,z],[x1,y,z],[x,y,z],[x,y1,z]],
+            [[x,y1,z1],[x,y,z1],[x1,y,z1],[x1,y1,z1]],
+            [[x,y1,z],[x,y,z],[x,y,z1],[x,y1,z1]],
+            [[x1,y1,z1],[x1,y,z1],[x1,y,z],[x1,y1,z]],
+            [[x,y1,z],[x,y1,z1],[x1,y1,z1],[x1,y1,z]],
+            [[x,y,z1],[x,y,z],[x1,y,z],[x1,y,z1]],
         ];
         for (i,face) in faces.into_iter().enumerate() { ok &= draw.quad(TEXTURE,face,c.uv[i],tint); }
         draw.pop();

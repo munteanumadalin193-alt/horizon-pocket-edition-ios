@@ -35,7 +35,7 @@ fn inside_cone(eye: [f64; 3], view: [f64; 3], at: [f64; 3]) -> bool {
 
 pub(crate) fn watching(host: &dyn Host, target: LivingRef, dweller: EntityRef) -> Option<bool> {
     let viewer = target.entity();
-    if viewer.kind(host)?.id(host).as_str() != "minecraft:player" {
+    if host.entity_type_key_id(viewer.kind(host)?) != "minecraft:player" {
         return Some(false);
     }
     let eye = viewer.eye_position(host)?;

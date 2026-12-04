@@ -233,7 +233,7 @@ jobs:
             | tee "$RUNNER_TEMP/catalog-mods.json"
       - name: Stage branch-local Cave Dweller
         if: ${{ github.ref_name == 'cave-dweller-mod' && !inputs.mods && !inputs.catalog_mods }}
-        run: python3 tools/ios_cave_dweller.py "$RUNNER_TEMP/catalog"
+        run: python3 tools/ios_cave_dweller.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
@@ -407,7 +407,7 @@ jobs:
           cache-on-failure: true
       - name: Stage branch-local Cave Dweller
         if: ${{ github.ref_name == 'cave-dweller-mod' && !inputs.mods && !inputs.catalog_mods }}
-        run: python3 tools/ios_cave_dweller.py "$RUNNER_TEMP/catalog"
+        run: python3 tools/ios_cave_dweller.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       - name: Check and test Cave Dweller
         if: ${{ github.ref_name == 'cave-dweller-mod' && !inputs.mods && !inputs.catalog_mods }}
         run: |
@@ -474,7 +474,7 @@ jobs:
             | tee "$RUNNER_TEMP/catalog-mods.json"
       - name: Stage branch-local Cave Dweller
         if: ${{ github.ref_name == 'cave-dweller-mod' && !inputs.mods && !inputs.catalog_mods }}
-        run: python3 tools/ios_cave_dweller.py "$RUNNER_TEMP/catalog"
+        run: python3 tools/ios_cave_dweller.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       - name: Build the game for the Simulator
         run: cargo build --release --keep-going --target "$IOS_TARGET" -p horizon-ios-game
       # It starts while the app is bundled, a head start on its own start (which took 2 to 12
