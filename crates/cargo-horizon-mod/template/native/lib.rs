@@ -9,9 +9,9 @@ struct Mod;
 
 #[mod_api::horizon_mod]
 impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
+    /// A player joined the server: greet them.
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        let line = format!("{id} says hello, {}!", event.name);
+        let line = format!("Hello, {}!", event.name);
         if let Some(player) = host.player(event.player) {
             let _ = player.tell(host, Text::literal(line));
         }

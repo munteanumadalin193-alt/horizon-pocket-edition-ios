@@ -1,15 +1,32 @@
-//! The code mods this app was built with. iOS runs no code an app did not ship with, so where
-//! the desktop's mod host opens the libraries beside its program and Starling's Android library
-//! the ones in its private files (android_lib.rs `native_libraries`), a mod here is compiled
-//! into the program: the build writes this list (docs/ios.md). An app built without mods has
-//! none.
+//! Native code mods compiled into this iOS app. Their checked packages ship beside the program.
+use mod_platform::Side;
 
-/// The mods' entries and typed listeners in the order they were built in, and their packages,
-/// for `horizon_mod_host::load_code`.
+static BUILT: &[mod_platform::__private::native::BuiltMod] =
+    &[mod_platform::__private::native::BuiltMod {
+        id: "hello",
+        version: "0.2.0",
+        side: Side::Client,
+    }];
+
+/// The mod entries and validated adjacent packages for `horizon_mod_host::load_code`.
+///
+/// Do not silently turn a broken built-in package into an unmodded app: that made the
+/// Mods page's native-mods.json banner say "1 mod" while the loader had no package to
+/// register. Fail at startup with the package path and validation error instead.
 pub fn built() -> (
     Vec<mod_platform::ModEntry>,
     Vec<horizon_mod_host::SlotListener>,
     horizon_mod_package::runtime::Runtime,
 ) {
-    Default::default()
+    let program = std::env::current_exe()
+        .unwrap_or_else(|error| panic!("Horizon: cannot locate the app executable for built-in mods: {error}"));
+    let packages = horizon_mod_package::runtime::Runtime::load(&program, BUILT)
+        .unwrap_or_else(|error| panic!("Horizon: built-in Hello mod package failed validation: {error}"));
+
+    eprintln!("Horizon: mods built into this app: hello 0.2.0");
+    (
+        vec![hello_mod::entry()],
+        Vec::new(),
+        packages,
+    )
 }

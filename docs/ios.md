@@ -149,6 +149,14 @@ in-game Build runs its own service: `packaging/mod-builds-worker/README.md` (ten
 Catalog mods are not sandboxed: their code runs with the app's full access. Only the catalog's
 reviewed mods can be built in.
 
+
+## Built-in Hello mod
+
+This fork's iOS app includes a small native mod named **Hello**. When the client joins a world or server,
+it adds `Hello!` to the local chat HUD. This uses the client-side login hook, so it does not depend on a server-side player-login event. The mod is compiled into the app and its
+checked package is bundled beside the executable, as iOS cannot load native code downloaded later.
+It is separate from the public mod catalog and does not add an unrecognized mod ID to catalog build requests.
+
 ## Installed packs and mods
 
 Each catalog shelf (Mods, Resource packs, Shader packs) has an **Installed** button: it lists
