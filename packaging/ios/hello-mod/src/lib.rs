@@ -1,21 +1,166 @@
-//! Hello: greet the local player when the client joins a world or server.
-use mod_api::{self, ClientHost, ClientPlayerLoggingInEvent, Hooks, Text};
+//! Client-only animated welcome overlay, once per play login.
+use mod_api::{
+    self, ClientHost, ClientPlayerLoggingInEvent, GuiRenderPostEvent, Hooks,
+    Registrar, RegistrationContext, SettingSpec,
+};
+use std::sync::Mutex;
+use std::time::Instant;
+
+const GREETINGS: [&str; 4] = ["HELLO!", "HEY!", "HI!", "WELCOME!"];
+
+struct Greeting {
+    text: &'static str,
+    animation: u32,
+    duration: f32,
+    rgb: u32,
+    started: Option<Instant>,
+}
 
 #[derive(Default)]
-struct HelloMod;
+struct HelloMod {
+    greeting: Mutex<Option<Greeting>>,
+}
 
 #[mod_api::horizon_mod]
 impl Hooks for HelloMod {
+    fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        for spec in [
+            SettingSpec::toggle("enabled", "Join greeting", true),
+            SettingSpec::choice("greeting", "Greeting", ["Hello!", "Hey!", "Hi!", "Welcome!"], 0),
+            SettingSpec::choice("animation", "Animation", ["Pop and fade", "Slide and fade", "Fade only", "None"], 0),
+            SettingSpec::range("duration", "Duration (seconds)", 2.0, 6.0, 0.5, 3.0),
+            SettingSpec::color("color", "Text color", 0xFF_FFFF),
+        ] {
+            let _ = registrar.register_setting(spec);
+        }
+    }
+
     fn client_player_logging_in(
         &self,
         host: &mut dyn ClientHost,
         _event: &mut ClientPlayerLoggingInEvent,
     ) {
-        let _ = host.chat_line(Text::literal("Hello!"));
+        let Ok(mut state) = self.greeting.lock() else { return };
+        *state = None;
+        if !host.setting_bool("enabled").unwrap_or(true) {
+            return;
+        }
+        let index = host.setting_choice("greeting").unwrap_or(0) as usize;
+        *state = Some(Greeting {
+            text: GREETINGS.get(index).copied().unwrap_or(GREETINGS[0]),
+            animation: host.setting_choice("animation").unwrap_or(0),
+            duration: host.setting_f64("duration").unwrap_or(3.0).clamp(2.0, 6.0) as f32,
+            rgb: host.setting_color("color").unwrap_or(0xFF_FFFF),
+            started: None,
+        });
+    }
+
+    fn gui_render_post(&self, host: &dyn ClientHost, event: &mut GuiRenderPostEvent<'_>) {
+        if !host.on("hello") {
+            return;
+        }
+        let Ok(mut state) = self.greeting.lock() else { return };
+        let Some(greeting) = state.as_mut() else { return };
+        // Start on the first playable frame, not during the loading screen.
+        if !host.playing() || event.gui_hidden || !event.focused {
+            if greeting.started.is_some_and(|start| start.elapsed().as_secs_f32() >= greeting.duration) {
+                *state = None;
+            }
+            return;
+        }
+        let elapsed = greeting.started.get_or_insert_with(Instant::now).elapsed().as_secs_f32();
+        if elapsed >= greeting.duration {
+            *state = None;
+            return;
+        }
+        let (alpha, zoom, slide) = motion(elapsed, greeting.duration, greeting.animation);
+        let [w, h] = event.batch.size();
+        if w <= 0.0 || h <= 0.0 || alpha == 0 {
+            return;
+        }
+        // A compact pixel font keeps the title genuinely large using the public
+        // DrawContext::fill API, which has no scaled-text method.
+        let columns = (greeting.text.len() * 6 - 1) as f32;
+        let size = (h * 0.085 / 7.0).min(w * 0.8 / columns).min(7.0) * zoom;
+        let x = (w - columns * size) * 0.5;
+        let y = (h - 7.0 * size) * 0.5 + slide;
+        let color = ((alpha as u32) << 24) | (greeting.rgb & 0xFF_FFFF);
+        let shadow = ((alpha as u32 * 3 / 5) << 24) | 0x10_1010;
+        for (index, ch) in greeting.text.bytes().enumerate() {
+            let gx = x + index as f32 * 6.0 * size;
+            for (row, bits) in glyph(ch).into_iter().enumerate() {
+                for col in 0..5 {
+                    if bits & (1 << (4 - col)) != 0 {
+                        let px = gx + col as f32 * size;
+                        let py = y + row as f32 * size;
+                        event.batch.fill([px + size * 0.5, py + size * 0.5, size, size], shadow);
+                    }
+                }
+            }
+        }
+        for (index, ch) in greeting.text.bytes().enumerate() {
+            let gx = x + index as f32 * 6.0 * size;
+            for (row, bits) in glyph(ch).into_iter().enumerate() {
+                for col in 0..5 {
+                    if bits & (1 << (4 - col)) != 0 {
+                        event.batch.fill([gx + col as f32 * size, y + row as f32 * size, size, size], color);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn motion(t: f32, duration: f32, style: u32) -> (u8, f32, f32) {
+    if style == 3 {
+        return (255, 1.0, 0.0);
+    }
+    let enter = (t / 0.35).clamp(0.0, 1.0);
+    let exit = ((duration - t) / 0.5).clamp(0.0, 1.0);
+    let eased = 1.0 - (1.0 - enter).powi(3);
+    let alpha = (255.0 * eased.min(exit)).round() as u8;
+    let zoom = if style == 0 { 0.65 + 0.35 * eased } else { 1.0 };
+    let slide = if style == 1 { 24.0 * (1.0 - eased) } else { 0.0 };
+    (alpha, zoom, slide)
+}
+
+fn glyph(ch: u8) -> [u8; 7] {
+    match ch {
+        b'H' => [17,17,17,31,17,17,17],
+        b'E' => [31,16,16,30,16,16,31],
+        b'L' => [16,16,16,16,16,16,31],
+        b'O' => [14,17,17,17,17,17,14],
+        b'Y' => [17,17,10,4,4,4,4],
+        b'I' => [31,4,4,4,4,4,31],
+        b'W' => [17,17,17,21,21,27,17],
+        b'C' => [14,17,16,16,16,17,14],
+        b'M' => [17,27,21,21,17,17,17],
+        b'!' => [4,4,4,4,4,0,4],
+        _ => [0; 7],
     }
 }
 
 /// The entry linked into the iOS executable.
 pub fn entry() -> mod_api::ModEntry {
     mod_api::ModEntry::new("hello", hooks())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn all_greetings_have_visible_glyphs() {
+        for text in GREETINGS {
+            assert!(text.bytes().all(|ch| glyph(ch).iter().any(|&row| row != 0)));
+        }
+    }
+    #[test]
+    fn animation_enters_holds_and_exits() {
+        for style in 0..3 {
+            assert_eq!(motion(0.0, 3.0, style).0, 0);
+            assert_eq!(motion(1.0, 3.0, style), (255, 1.0, 0.0));
+            assert_eq!(motion(3.0, 3.0, style).0, 0);
+        }
+        assert_eq!(motion(0.0, 3.0, 3), (255, 1.0, 0.0));
+    }
 }

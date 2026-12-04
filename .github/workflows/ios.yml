@@ -439,6 +439,8 @@ jobs:
           cache-on-failure: true
       - name: Validate Hello with the native package loader
         run: cargo test -p horizon-mod-package bundled_ios_hello_package_passes_runtime_validation
+      - name: Test Hello greeting animation
+        run: cargo test -p hello-mod
       - name: Lint the game for iOS
         run: |
           cargo clippy --keep-going --target "$IOS_TARGET" -p horizon-ios-game \
