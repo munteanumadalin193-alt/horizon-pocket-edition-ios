@@ -13,6 +13,9 @@ struct Greeting {
     animation: u32,
     duration: f32,
     rgb: u32,
+    scale: f32,
+    position: u32,
+    shadow: bool,
     started: Option<Instant>,
 }
 
@@ -29,7 +32,11 @@ impl Hooks for HelloMod {
             SettingSpec::choice("greeting", "Greeting", ["Hello!", "Hey!", "Hi!", "Welcome!"], 0),
             SettingSpec::choice("animation", "Animation", ["Pop and fade", "Slide and fade", "Fade only", "None", "Fireworks"], 4),
             SettingSpec::range("duration", "Duration (seconds)", 2.0, 6.0, 0.5, 3.0),
-            SettingSpec::color("color", "Text color", 0xFF_FFFF),
+            SettingSpec::color("color", "Custom hex color", 0xFF_FFFF),
+            SettingSpec::choice("palette", "Color preset", ["Custom", "Gold", "Aqua", "Green", "Red", "White"], 0),
+            SettingSpec::choice("scale", "Text scale", ["Small", "Normal", "Large"], 1),
+            SettingSpec::choice("position", "Screen position", ["Top", "Center", "Bottom"], 1),
+            SettingSpec::toggle("shadow", "Text shadow", true),
         ] {
             let _ = registrar.register_setting(spec);
         }
@@ -48,9 +55,12 @@ impl Hooks for HelloMod {
         let index = host.setting_choice("greeting").unwrap_or(0) as usize;
         *state = Some(Greeting {
             text: GREETINGS.get(index).copied().unwrap_or(GREETINGS[0]),
-            animation: host.setting_choice("animation").unwrap_or(0),
+            animation: host.setting_choice("animation").unwrap_or(4),
             duration: host.setting_f64("duration").unwrap_or(3.0).clamp(2.0, 6.0) as f32,
-            rgb: host.setting_color("color").unwrap_or(0xFF_FFFF),
+            rgb: palette(host.setting_choice("palette").unwrap_or(0), host.setting_color("color").unwrap_or(0xFF_FFFF)),
+            scale: match host.setting_choice("scale").unwrap_or(1) { 0 => 0.7, 2 => 1.4, _ => 1.0 },
+            position: host.setting_choice("position").unwrap_or(1),
+            shadow: host.setting_bool("shadow").unwrap_or(true),
             started: None,
         });
     }
@@ -81,16 +91,18 @@ impl Hooks for HelloMod {
         // A compact pixel font keeps the title genuinely large using the public
         // DrawContext::fill API, which has no scaled-text method.
         let columns = (greeting.text.len() * 6 - 1) as f32;
-        let size = (h * 0.085 / 7.0).min(w * 0.8 / columns).min(7.0) * zoom;
+        let size = ((h * 0.085 / 7.0).min(7.0) * greeting.scale * zoom).min(w * 0.8 / columns);
         let x = (w - columns * size) * 0.5;
-        let y = (h - 7.0 * size) * 0.5 + slide;
+        let center = match greeting.position { 0 => h * 0.22, 2 => h * 0.78, _ => h * 0.5 };
+        let y = (center - 3.5 * size + slide).clamp(0.0, (h - 7.5 * size).max(0.0));
         if greeting.animation == 4 {
-            fireworks(elapsed, greeting.duration, w, h, columns * size, size, |rect, color| {
+            fireworks(elapsed, greeting.duration, w, h, y + 3.5 * size, columns * size, size, |rect, color| {
                 event.batch.fill(rect, color);
             });
         }
         let color = ((alpha as u32) << 24) | (greeting.rgb & 0xFF_FFFF);
         let shadow = ((alpha as u32 * 3 / 5) << 24) | 0x10_1010;
+        if greeting.shadow {
         for (index, ch) in greeting.text.bytes().enumerate() {
             let gx = x + index as f32 * 6.0 * size;
             for (row, bits) in glyph(ch).into_iter().enumerate() {
@@ -103,6 +115,7 @@ impl Hooks for HelloMod {
                 }
             }
         }
+        }
         for (index, ch) in greeting.text.bytes().enumerate() {
             let gx = x + index as f32 * 6.0 * size;
             for (row, bits) in glyph(ch).into_iter().enumerate() {
@@ -113,6 +126,13 @@ impl Hooks for HelloMod {
                 }
             }
         }
+    }
+}
+
+fn palette(index: u32, custom: u32) -> u32 {
+    match index {
+        1 => 0xFF_AA00, 2 => 0x55_FFFF, 3 => 0x55_FF55,
+        4 => 0xFF_5555, 5 => 0xFF_FFFF, _ => custom & 0xFF_FFFF,
     }
 }
 
@@ -133,7 +153,7 @@ fn motion(t: f32, duration: f32, style: u32) -> (u8, f32, f32) {
 }
 
 // Deterministic HUD particles: no world entities, networking, or per-frame allocation.
-fn fireworks(t: f32, duration: f32, w: f32, h: f32, title_width: f32, size: f32,
+fn fireworks(t: f32, duration: f32, w: f32, h: f32, center: f32, title_width: f32, size: f32,
              mut fill: impl FnMut([f32; 4], u32)) {
     const COLORS: [u32; 6] = [0xFF_D54F, 0x55_FFFF, 0x55_FF55, 0xFF_7777, 0xFF_55FF, 0xFF_FFFF];
     let radius = (w.min(h) * 0.15).min(55.0);
@@ -143,7 +163,7 @@ fn fireworks(t: f32, duration: f32, w: f32, h: f32, title_width: f32, size: f32,
         if !(0.0..1.1).contains(&age) { continue; }
         let side = if burst % 2 == 0 { -1.0 } else { 1.0 };
         let cx = w * 0.5 + side * (title_width * 0.35 + radius * 0.35);
-        let cy = h * 0.5 + if burst < 2 { -size * 6.5 } else { size * 6.5 };
+        let cy = center + if burst < 2 { -size * 6.5 } else { size * 6.5 };
         let p = age / 1.1;
         let spread = radius * (1.0 - (1.0 - p).powi(2));
         for i in 0..16 {
@@ -156,7 +176,7 @@ fn fireworks(t: f32, duration: f32, w: f32, h: f32, title_width: f32, size: f32,
             let rgb = COLORS[(i + burst) % COLORS.len()];
             if x >= 0.0 && y >= 0.0 && x + dot <= w && y + dot <= h {
                 // Keep the middle of the greeting clear.
-                if (y - h * 0.5).abs() > size * 4.5 || (x - w * 0.5).abs() > title_width * 0.5 {
+                if (y - center).abs() > size * 4.5 || (x - w * 0.5).abs() > title_width * 0.5 {
                     fill([x, y, dot, dot], (alpha << 24) | rgb);
                 }
             }
@@ -197,12 +217,12 @@ mod tests {
     #[test]
     fn fireworks_are_bounded_and_expire() {
         let mut count = 0;
-        fireworks(0.65, 3.0, 320.0, 180.0, 100.0, 3.0, |r, _| {
+        fireworks(0.65, 3.0, 320.0, 180.0, 90.0, 100.0, 3.0, |r, _| {
             assert!(r[0] >= 0.0 && r[1] >= 0.0 && r[0] + r[2] <= 320.0 && r[1] + r[3] <= 180.0);
             count += 1;
         });
         assert!(count > 0 && count <= 64);
-        fireworks(3.0, 3.0, 320.0, 180.0, 100.0, 3.0, |_, _| panic!("expired particle"));
+        fireworks(3.0, 3.0, 320.0, 180.0, 90.0, 100.0, 3.0, |_, _| panic!("expired particle"));
     }
     #[test]
     fn animation_enters_holds_and_exits() {
