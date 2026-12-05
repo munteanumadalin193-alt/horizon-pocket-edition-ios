@@ -932,16 +932,21 @@ impl Game<'_> {
         let started = t.phase == TouchPhase::Started;
         let ended = matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled);
         let zoom = self.mobile.controls.hotbar_fit.zoom;
+        let [dx, dy] = self.raised_offset("minecraft:hotbar");
+        let shifted_n = [
+            n[0] - dx * b.scale / w.max(1) as f32,
+            n[1] - dy * b.scale / h.max(1) as f32,
+        ];
         let slot_at = |sliding: bool| {
             horizon_client::android_controls::pocket::hotbar_slot_at(
                 b.width - left - right,
                 b.height - top - bottom,
                 zoom,
-                [p[0] - left, p[1] - top],
+                [p[0] - left - dx, p[1] - top - dy],
                 sliding,
             )
         };
-        let landed = if started && self.mobile.controls.hotbar_takes(n) {
+        let landed = if started && self.mobile.controls.hotbar_takes(shifted_n) {
             slot_at(false)
         } else {
             None

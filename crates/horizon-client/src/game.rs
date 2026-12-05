@@ -5167,7 +5167,27 @@ impl Game<'_> {
                         &inputs,
                         MOBILE_PLATFORM.then_some(g.settings.touch.attack_indicator_left),
                     );
-                    hud_layout::paint(batch, &g.gui.atlas, &draws);
+                    // Raised: prefer a square resource pack sprite, otherwise mirror the top row.
+                    if g.raised_selection_fix() {
+                        let atlas = &g.gui.atlas;
+                        let x = (wi / 2 - 92 + inputs.selected * 20) as f32;
+                        let y = (hi - 23) as f32;
+                        hud_layout::paint(batch, atlas, &draws[..1]);
+                        if let Some(rect) = atlas.sprites.get("raised:gui/sprites/hud/hotbar_selection").copied() {
+                            batch.rect_uv(x, y, 24.0, 24.0, rect, u32::MAX);
+                        } else {
+                            hud_layout::paint(batch, atlas, &draws[1..2]);
+                            if let Some(mut rect) = atlas.sprites.get("gui/sprites/hud/hotbar_selection").copied() {
+                                let top = rect.v0;
+                                rect.v0 = top + (rect.v1 - top) / 23.0;
+                                rect.v1 = top;
+                                batch.rect_uv(x, y + 23.0, 24.0, 1.0, rect, u32::MAX);
+                            }
+                        }
+                        hud_layout::paint(batch, atlas, &draws[2..]);
+                    } else {
+                        hud_layout::paint(batch, &g.gui.atlas, &draws);
+                    }
                     for d in &draws {
                         if let hud_layout::GuiDraw::Item { slot, x, y, .. } = *d {
                             let stack = if slot == 40 {

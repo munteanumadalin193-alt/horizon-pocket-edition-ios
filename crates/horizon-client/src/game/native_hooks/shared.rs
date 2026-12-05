@@ -2134,7 +2134,26 @@ impl Game<'_> {
         self.native_gui_layer_pre(layer, batch, &mut canceled);
         // Starling: the hooks Horizon's mods have, with `&mut self` (starling/native_compat.rs).
         self.native_gui_layer_pre_old(layer, batch, &mut canceled);
-        let drawn = (!canceled).then(|| draw(self, batch));
+        let drawn = (!canceled).then(|| {
+            let first = batch.vertices.len();
+            let first_blend = batch.blends.len();
+            let result = draw(self, batch);
+            let [dx, dy] = self.raised_offset(layer);
+            if dx != 0.0 || dy != 0.0 {
+                for vertex in &mut batch.vertices[first..] {
+                    vertex.pos[0] += dx;
+                    vertex.pos[1] += dy;
+                }
+                for (_, blend) in &mut batch.blends[first_blend..] {
+                    use horizon_client::hud::Blend;
+                    if let Blend::Depth(rect) | Blend::DepthGlint(rect) = blend {
+                        rect[0] = (rect[0] as f32 + dx * batch.scale).round().max(0.0) as u32;
+                        rect[1] = (rect[1] as f32 + dy * batch.scale).round().max(0.0) as u32;
+                    }
+                }
+            }
+            result
+        });
         self.native_gui_layer_post(layer, batch);
         self.native_gui_layer_post_old(layer, batch);
         drawn

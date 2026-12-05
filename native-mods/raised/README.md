@@ -1,0 +1,3 @@
+# Raised for Horizon PE
+
+Independent Rust implementation inspired by [Raised](https://github.com/yurisuika/Raised). Enable via the branch-local iOS workflow (leave `mods` and `catalog_mods` empty, set `deliver`). Configure per-layer X and upward Y offsets in Options > Mods. The bottom HUD stack defaults to +2 GUI pixels. Horizon draws health, armor, food and air together, so they share one offset. The engine bridge translates vanilla layer geometry, with matching hotbar touch coordinates. The selection fix prefers a `raised:gui/sprites/hud/hotbar_selection` resource-pack texture or mirrors the first row of the vanilla sprite. Focused chat and separate PvP widgets are not translated. No upstream Java or textures are bundled.

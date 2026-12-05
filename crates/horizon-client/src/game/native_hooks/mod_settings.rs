@@ -17,6 +17,29 @@ impl Game<'_> {
         let mod_id = mod_api::content::crash::current_native_mod()?;
         read_typed(&self.native_data_dir(mod_id), mod_id, key)
     }
+    /// Engine bridge for the branch-local Raised mod; absent or disabled means vanilla.
+    fn raised_setting(&self, key: &str) -> Option<mod_api::SettingValue> {
+        if !mod_api::__private::mod_index("raised").is_some_and(mod_api::__private::mod_index_on) {
+            return None;
+        }
+        read_typed(&self.native_data_dir("raised"), "raised", key)
+    }
+
+    pub(in crate::game) fn raised_offset(&self, layer: &str) -> [f32; 2] {
+        let Some(id) = layer.strip_prefix("minecraft:") else {
+            return [0.0; 2];
+        };
+        let axis = |suffix| match self.raised_setting(&format!("{id}_{suffix}")) {
+            Some(mod_api::SettingValue::Range(value)) if value.is_finite() => value as f32,
+            _ => 0.0,
+        };
+        [axis("x"), -axis("y")]
+    }
+
+    pub(in crate::game) fn raised_selection_fix(&self) -> bool {
+        matches!(self.raised_setting("selection_fix"), Some(mod_api::SettingValue::Toggle(true)))
+    }
+
     /// The calling mod's toggle `key`: the player's choice, else its default.
     pub(in crate::game) fn setting_bool(&self, key: &str) -> Option<bool> {
         match self.own_setting(key)? {
