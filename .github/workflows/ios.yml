@@ -127,11 +127,6 @@ jobs:
           fi
           python3 -m py_compile tools/ios_voice_chat.py
           python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
-      # Horizon's registry, else this port's copy of its index (packaging/ios/registry).
-          curl -fsSL --retry 3 https://horizon-rust.github.io/horizon-mods/index.json -o "$RUNNER_TEMP/catalog-index.json" \
-            || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
-          python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
-            | tee "$RUNNER_TEMP/catalog-mods.json"
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
@@ -234,9 +229,6 @@ jobs:
           cp -a "$app" game/Payload/
           ( cd game && zip -qry ../HorizonPE-iOS-unsigned.ipa Payload )
           ls -l HorizonPE-iOS-unsigned.ipa
-  run: |
-          echo '::error::the build with native mods failed. A mod made for another game version may not apply (native-stage.log) or compile (the build step names its file): build again without it.'
-          tail -40 "$RUNNER_TEMP/staged/native-stage.log" 2>/dev/null || true
       - name: Preserve the Xcode log
         if: failure()
         uses: actions/upload-artifact@v4
@@ -355,11 +347,6 @@ jobs:
           fi
           python3 -m py_compile tools/ios_voice_chat.py
           python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
-      # Horizon's registry, else this port's copy of its index (packaging/ios/registry).
-          curl -fsSL --retry 3 https://horizon-rust.github.io/horizon-mods/index.json -o "$RUNNER_TEMP/catalog-index.json" \
-            || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
-          python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
-            | tee "$RUNNER_TEMP/catalog-mods.json"
       - name: Build the game for the Simulator
         run: cargo build --release --keep-going --target "$IOS_TARGET" -p horizon-ios-game
       # It starts while the app is bundled, a head start on its own start (which took 2 to 12
