@@ -10,7 +10,7 @@ impl Hooks for ShieldOptimizer {
     fn modify_default_components(
         &self,
         _: &dyn DataLoadContext,
-        event: &mut ModifyDefaultComponentsEvent<'_>,
+        event: &mut ModifyDefaultComponentsEvent<'_, '_>,
     ) {
         optimize(event.item, event.components);
     }
@@ -41,9 +41,15 @@ mod tests {
     fn removes_shield_delay() {
         let mut components = json!({
             "minecraft:blocks_attacks": {"block_delay_seconds": 0.25, "other": true}
-        }).as_object().unwrap().clone();
+        })
+        .as_object()
+        .unwrap()
+        .clone();
         optimize("minecraft:shield", &mut components);
-        assert_eq!(components["minecraft:blocks_attacks"]["block_delay_seconds"], json!(0.0));
+        assert_eq!(
+            components["minecraft:blocks_attacks"]["block_delay_seconds"],
+            json!(0.0)
+        );
         assert_eq!(components["minecraft:blocks_attacks"]["other"], json!(true));
     }
 
@@ -51,7 +57,10 @@ mod tests {
     fn leaves_non_shield_unchanged() {
         let mut components = json!({
             "minecraft:blocks_attacks": {"block_delay_seconds": 0.25}
-        }).as_object().unwrap().clone();
+        })
+        .as_object()
+        .unwrap()
+        .clone();
         let original = components.clone();
         optimize("minecraft:stick", &mut components);
         assert_eq!(components, original);
