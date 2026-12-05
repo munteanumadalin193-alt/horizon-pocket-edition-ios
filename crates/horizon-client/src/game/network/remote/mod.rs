@@ -16605,5 +16605,6 @@ mod player_tick_tests;
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../native-mods-build/voice_chat/src/mixins/tick.rs"));
 
 #[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
-#[path = "../../../../../../native-mods-build/voice_chat/src/mixins/audio.rs"]
-pub(in crate::game) mod voicechat_audio;
+pub(in crate::game) mod voicechat_audio {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../native-mods-build/voice_chat/src/mixins/audio.rs"));
+}

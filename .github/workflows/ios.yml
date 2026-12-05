@@ -88,113 +88,8 @@ env:
   HORIZON_MOD_BUILDS_URL: ${{ vars.HORIZON_MOD_BUILDS_URL }}
 
 jobs:
-  # The older-format native mods (the Mods edition's fifteen) applied to the source, once, on
-  # Linux, for both Apple jobs. horizon-mixins, the tool that applies them, is built from Horizon's
-  # repository at a pinned commit: here it comes from this repository's cache, else from what
-  # native-tool-keep.yml kept of it, so a build does not need that repository to be there.
-  stage:
-    if: ${{ inputs.mods || github.ref_name == 'voice-chat-mod' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      # First, so a mod id that isn't one stops the run in seconds.
-      - name: Fetch and check the native mods
-        if: ${{ github.ref_name != 'voice-chat-mod' }}
-        env:
-          MODS: ${{ inputs.mods }}
-        run: |
-          set -euo pipefail -f
-          # The registry is asked only for a mod that is not in native-mods/: without it, those are all there are.
-          curl -fsSL --retry 3 https://horizon-rust.github.io/horizon-mods/index.json -o "$RUNNER_TEMP/index.json" \
-            || cp packaging/ios/registry/index.json "$RUNNER_TEMP/index.json"
-          # And the older-format mods a player may add (packaging/ios/registry/older.json: the
-          # registry lists that format no more), each from its author's release.
-          python3 - "$RUNNER_TEMP/index.json" packaging/ios/registry/older.json <<'PY'
-          import json, sys
-          index_path, older_path = sys.argv[1:]
-          index = json.load(open(index_path, encoding='utf-8'))
-          have = {p['id'] for p in index['projects']}
-          index['projects'] += [p for p in json.load(open(older_path, encoding='utf-8'))['projects'] if p['id'] not in have]
-          json.dump(index, open(index_path, 'w', encoding='utf-8'))
-          PY
-          python3 tools/ios_native_mods.py fetch "$RUNNER_TEMP/index.json" "$RUNNER_TEMP/native" ${MODS//,/ }
-          python3 tools/ios_native_mods.py info "$RUNNER_TEMP/native" "$GITHUB_SHA" > "$RUNNER_TEMP/native-mods.json"
-      - name: Translate Voice Chat for the legacy mixin stage
-        if: ${{ github.ref_name == 'voice-chat-mod' }}
-        env:
-          EXTRA_MODS: ${{ inputs.mods }}${{ inputs.catalog_mods }}
-        run: |
-          set -euo pipefail
-          if [ -n "$EXTRA_MODS" ]; then
-            echo '::error::Voice Chat branch builds require empty mods and catalog_mods inputs'
-            exit 1
-          fi
-          python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --bundle "$RUNNER_TEMP/native/bundles/voice_chat"
-      - name: Install Rust
-        run: bash tools/ci/rustup_install.sh --profile minimal
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: native-mods-check
-          save-if: false
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/starling-native
-          key: native-mixins-${{ runner.os }}-${{ hashFiles('packaging/android/native_build.sh') }}
-      - name: The kept tool, when the cache has none
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          rev=$(sed -n 's/^MIXINS_REV=\([0-9a-f]\{40\}\)$/\1/p' packaging/android/native_build.sh)
-          tool=$HOME/.cache/starling-native/mixins-${rev:0:12}/bin/horizon-mixins
-          if [ -x "$tool" ]; then
-            echo "horizon-mixins is in the cache"
-            exit 0
-          fi
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=horizon-mixins-kept&per_page=20" \
-            --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty')
-          if [ -n "$run" ]; then
-            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name horizon-mixins-kept --dir "$RUNNER_TEMP/kept"
-            mkdir -p "$HOME/.cache"
-            tar -C "$HOME/.cache" -xzf "$RUNNER_TEMP/kept/starling-native-linux-x64.tar.gz"
-          fi
-          if [ -x "$tool" ]; then
-            echo "::notice::horizon-mixins ${rev:0:12} taken from what native-tool-keep kept"
-          else
-            echo "::warning::no kept horizon-mixins ${rev:0:12}: it is built from Horizon's repository"
-          fi
-      - name: Apply the native mods to the source
-        run: |
-          set -euo pipefail
-          bash packaging/ios/native_stage.sh . "$RUNNER_TEMP/native/bundles" 2>&1 | tee "$RUNNER_TEMP/native-stage.log"
-          mkdir -p "$RUNNER_TEMP/staged"
-          if [ "${GITHUB_REF_NAME}" = voice-chat-mod ]; then
-            echo 'voice_chat 1.0.3' > "$RUNNER_TEMP/staged/names.txt"
-          else
-            python3 tools/ios_native_mods.py names "$RUNNER_TEMP/native" > "$RUNNER_TEMP/staged/names.txt"
-            cp "$RUNNER_TEMP/native-mods.json" "$RUNNER_TEMP/staged/native-mods.json"
-          fi
-          echo "::notice::built with $(cat "$RUNNER_TEMP/staged/names.txt")"
-          cp "$RUNNER_TEMP/native-stage.log" "$RUNNER_TEMP/staged/native-stage.log"
-          tar --exclude=./.git --exclude=./target -czf "$RUNNER_TEMP/staged/staged-source.tar.gz" .
-          ls -l "$RUNNER_TEMP/staged"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: staged-source
-          path: ${{ runner.temp }}/staged/
-          retention-days: 1
-          if-no-files-found: error
-
   ipa:
-    # After the stage when there is one (a build without those mods has none).
-    needs: stage
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') }}
+    if: ${{ !cancelled() }}
     runs-on: macos-26
     timeout-minutes: 240
     env:
@@ -220,34 +115,19 @@ jobs:
           cache-on-failure: true
           # A build with mods reads the plain build's cache and keeps none of its own.
           save-if: ${{ !inputs.mods && !inputs.catalog_mods }}
-      # The source with the older-format native mods applied, as the `stage` job left it.
-      - uses: actions/download-artifact@v4
-        if: ${{ inputs.mods || github.ref_name == 'voice-chat-mod' }}
-        with:
-          name: staged-source
-          path: ${{ runner.temp }}/staged
-      - name: Take the source with the native mods applied
-        if: ${{ inputs.mods || github.ref_name == 'voice-chat-mod' }}
-        run: |
-          set -euo pipefail
-          # Every file of the checkout goes first: the stage moves and drops some.
-          git ls-files -z | xargs -0 rm -f
-          tar -xzf "$RUNNER_TEMP/staged/staged-source.tar.gz"
-          if [ -f "$RUNNER_TEMP/staged/native-mods.json" ]; then
-            cp "$RUNNER_TEMP/staged/native-mods.json" "$RUNNER_TEMP/native-mods.json"
-          fi
-          echo "::notice::built with $(cat "$RUNNER_TEMP/staged/names.txt")"
-      # After the old-format mods: the stage writes the source anew, and these are crates beside it.
       - name: Register Voice Chat and stage its runtime package
         if: ${{ github.ref_name == 'voice-chat-mod' }}
-        run: python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
-      - name: Add the catalog mods to the program
-        if: ${{ inputs.catalog_mods }}
         env:
-          CATALOG_MODS: ${{ inputs.catalog_mods }}
+          EXTRA_MODS: ${{ inputs.mods }}${{ inputs.catalog_mods }}
         run: |
-          set -euo pipefail -f
-          # Horizon's registry, else this port's copy of its index (packaging/ios/registry).
+          set -euo pipefail
+          if [ -n "$EXTRA_MODS" ]; then
+            echo '::error::Voice Chat branch builds require empty mods and catalog_mods inputs'
+            exit 1
+          fi
+          python3 -m py_compile tools/ios_voice_chat.py
+          python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
+      # Horizon's registry, else this port's copy of its index (packaging/ios/registry).
           curl -fsSL --retry 3 https://horizon-rust.github.io/horizon-mods/index.json -o "$RUNNER_TEMP/catalog-index.json" \
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
@@ -354,9 +234,7 @@ jobs:
           cp -a "$app" game/Payload/
           ( cd game && zip -qry ../HorizonPE-iOS-unsigned.ipa Payload )
           ls -l HorizonPE-iOS-unsigned.ipa
-      - name: Say what the native mods did
-        if: ${{ failure() && inputs.mods }}
-        run: |
+  run: |
           echo '::error::the build with native mods failed. A mod made for another game version may not apply (native-stage.log) or compile (the build step names its file): build again without it.'
           tail -40 "$RUNNER_TEMP/staged/native-stage.log" 2>/dev/null || true
       - name: Preserve the Xcode log
@@ -400,8 +278,7 @@ jobs:
   # in its own (check) mode and reuses none of the build's, so the .ipa waited 18 minutes for it
   # in the same job and now does not; the run still fails on what it finds.
   lint:
-    needs: stage
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && !inputs.mods && !inputs.catalog_mods }}
+    if: ${{ !cancelled() && !inputs.mods && !inputs.catalog_mods }}
     runs-on: macos-26
     timeout-minutes: 120
     env:
@@ -423,20 +300,18 @@ jobs:
         with:
           shared-key: ios-lint-${{ env.IOS_TARGET }}
           cache-on-failure: true
-      - uses: actions/download-artifact@v4
-        if: ${{ github.ref_name == 'voice-chat-mod' }}
-        with:
-          name: staged-source
-          path: ${{ runner.temp }}/staged
-      - name: Restore Voice Chat staged engine for lint
-        if: ${{ github.ref_name == 'voice-chat-mod' }}
-        run: |
-          set -euo pipefail
-          git ls-files -z | xargs -0 rm -f
-          tar -xzf "$RUNNER_TEMP/staged/staged-source.tar.gz"
       - name: Register Voice Chat and stage its runtime package
         if: ${{ github.ref_name == 'voice-chat-mod' }}
-        run: python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
+        env:
+          EXTRA_MODS: ${{ inputs.mods }}${{ inputs.catalog_mods }}
+        run: |
+          set -euo pipefail
+          if [ -n "$EXTRA_MODS" ]; then
+            echo '::error::Voice Chat branch builds require empty mods and catalog_mods inputs'
+            exit 1
+          fi
+          python3 -m py_compile tools/ios_voice_chat.py
+          python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       - name: Lint the game for iOS
         run: |
           cargo clippy --keep-going --target "$IOS_TARGET" -p horizon-ios-game \
@@ -447,9 +322,8 @@ jobs:
           fi
 
   simulator:
-    needs: stage
     # Not for the mod builds service's builds (mod-build.yml), which a player waits on.
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (inputs.simulator || !inputs.artifact) }}
+    if: ${{ !cancelled() && (inputs.simulator || !inputs.artifact) }}
     runs-on: macos-26
     timeout-minutes: 180
     env:
@@ -469,34 +343,19 @@ jobs:
           shared-key: ios-${{ env.IOS_TARGET }}
           cache-on-failure: true
           save-if: ${{ !inputs.mods && !inputs.catalog_mods }}
-      # The source with the older-format native mods applied, as the `stage` job left it.
-      - uses: actions/download-artifact@v4
-        if: ${{ inputs.mods || github.ref_name == 'voice-chat-mod' }}
-        with:
-          name: staged-source
-          path: ${{ runner.temp }}/staged
-      - name: Take the source with the native mods applied
-        if: ${{ inputs.mods || github.ref_name == 'voice-chat-mod' }}
-        run: |
-          set -euo pipefail
-          # Every file of the checkout goes first: the stage moves and drops some.
-          git ls-files -z | xargs -0 rm -f
-          tar -xzf "$RUNNER_TEMP/staged/staged-source.tar.gz"
-          if [ -f "$RUNNER_TEMP/staged/native-mods.json" ]; then
-            cp "$RUNNER_TEMP/staged/native-mods.json" "$RUNNER_TEMP/native-mods.json"
-          fi
-          echo "::notice::built with $(cat "$RUNNER_TEMP/staged/names.txt")"
-      # After the old-format mods: the stage writes the source anew, and these are crates beside it.
       - name: Register Voice Chat and stage its runtime package
         if: ${{ github.ref_name == 'voice-chat-mod' }}
-        run: python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
-      - name: Add the catalog mods to the program
-        if: ${{ inputs.catalog_mods }}
         env:
-          CATALOG_MODS: ${{ inputs.catalog_mods }}
+          EXTRA_MODS: ${{ inputs.mods }}${{ inputs.catalog_mods }}
         run: |
-          set -euo pipefail -f
-          # Horizon's registry, else this port's copy of its index (packaging/ios/registry).
+          set -euo pipefail
+          if [ -n "$EXTRA_MODS" ]; then
+            echo '::error::Voice Chat branch builds require empty mods and catalog_mods inputs'
+            exit 1
+          fi
+          python3 -m py_compile tools/ios_voice_chat.py
+          python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
+      # Horizon's registry, else this port's copy of its index (packaging/ios/registry).
           curl -fsSL --retry 3 https://horizon-rust.github.io/horizon-mods/index.json -o "$RUNNER_TEMP/catalog-index.json" \
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \

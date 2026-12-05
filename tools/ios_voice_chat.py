@@ -101,52 +101,6 @@ def inline_opus(out):
     print("Inlined Opus codec with original std/heap defaults", file=sys.stderr)
 
 
-def translate_mixins(out, bundle):
-    """Produce a separate legacy bundle; leave the modern package intact."""
-    manifest = tomllib.loads((out / "horizon-mod.toml").read_text())
-    native = manifest["native"]
-    bundle.mkdir(parents=True, exist_ok=False)
-    lines = ["[mod]", f'id = {sdk.value(manifest["id"])}',
-             f'version = {sdk.value(manifest["version"])}', "priority = 100",
-             "", "[compatibility]", f'horizon_revision = {sdk.value(native["horizon"])}']
-    for module in native["module"]:
-        module = dict(module)
-        source = out / module["source"]
-        module["source"] = source.name
-        shutil.copyfile(source, bundle / source.name)
-        lines += ["", "[[module]]"] + [
-            f"{key} = {sdk.value(value)}" for key, value in module.items()
-        ]
-    for injection in native["mixin"]:
-        injection = dict(injection)
-        source = out / injection["helper"]
-        if injection["id"] == "hud":
-            # The legacy compiler cannot capture the newer $local_mut binding.
-            # Install this exact helper at the original call site after staging.
-            if (injection["kind"], injection["selector"], injection["ordinal"],
-                    injection["require"], injection["result"]) != (
-                        "AFTER_CALL", "self.native_render_gui_post", 0, 1, "()"):
-                raise SystemExit("Unexpected HUD injection selector")
-            continue
-        if injection["kind"] != "HEAD":
-            raise SystemExit(f"Unsupported injection kind: {injection['kind']}")
-        injection["helper"] = source.name
-        shutil.copyfile(source, bundle / source.name)
-        lines += ["", "[[injection]]"]
-        for key, value in injection.items():
-            if key == "bindings":
-                lines += ["bindings = ["] + [
-                    f"  {sdk.value(binding)}," for binding in value
-                ] + ["]"]
-            else:
-                lines.append(f"{key} = {sdk.value(value)}")
-    text = "\n".join(lines) + "\n"
-    parsed = tomllib.loads(text)
-    if len(parsed["module"]) != 2 or len(parsed["injection"]) != 4:
-        raise SystemExit("Unexpected number of legacy mixins")
-    (bundle / "horizon-mixin.toml").write_text(text, encoding="utf-8")
-
-
 def replace_once(path, old, new):
     text = path.read_text(encoding="utf-8")
     if text.count(old) != 1:
@@ -154,34 +108,14 @@ def replace_once(path, old, new):
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
-def install_hud(out):
-    # native_stage moves path-declared modules; locate the unique actual method
-    # in the staged source rather than assuming the original file layout.
-    game = ROOT / "crates/horizon-client/src/game"
-    anchor = "        self.native_render_gui_post(batch, &mut corners);"
-    targets = [
-        path for path in game.rglob("*.rs")
-        if "fn draw_extras(" in path.read_text(encoding="utf-8")
-        and anchor in path.read_text(encoding="utf-8")
-    ]
-    if len(targets) != 1:
-        raise SystemExit("Voice Chat: cannot locate the staged HUD injection site")
-    target = targets[0]
-    helper = (out / "src/mixins/hud.rs").read_text(encoding="utf-8")
-    # Game::on is already visible throughout crate::game; retain the original check.
-    replace_once(target, anchor, anchor + "\n        voicechat_hud(self, batch, &mut corners);")
-    with target.open("a", encoding="utf-8") as dest:
-        dest.write("\n" + helper + "\n")
-
-
 def register(out, catalog):
-    """Register the modern hook crate as well as the already staged engine mixins."""
+    """Register the modern hook crate and supply the direct engine helpers."""
     files = {
         path.relative_to(out).as_posix(): path.read_bytes()
         for path in out.rglob("*") if path.is_file()
     }
-    # Only the planner gets a scalar native table: legacy native_stage already
-    # applied the modules and HEAD hooks. Keep the original runtime manifest.
+    # Only the planner gets a scalar native table: the direct engine hooks already
+    # replace the source injections. Keep the original runtime manifest.
     manifest = tomllib.loads(files["horizon-mod.toml"].decode("utf-8"))
     planning_files = dict(files)
     header = files["horizon-mod.toml"].decode("utf-8").split("[[native.module]]", 1)[0]
@@ -198,6 +132,7 @@ def register(out, catalog):
     if engine.count(old) != 1:
         raise SystemExit("Unexpected Voice Chat runtime ID declaration")
     files["src/engine/mod.rs"] = engine.replace(old, 'pub const ID: &str = "voice_chat";').encode("utf-8")
+    files["horizon-mod.toml"] = planning_files["horizon-mod.toml"]
     sdk.unpack(ROOT / sdk.MODS_DIR, plan["id"], files, plan)
     sdk.workspace_member()
     path = f"../../{sdk.MODS_DIR}/voice_chat"
@@ -206,6 +141,8 @@ def register(out, catalog):
     target = '[target.\'cfg(target_os = "ios")\'.dependencies]\n'
     replace_once(ROOT / "crates/horizon-client/Cargo.toml", target,
                  target + f'voice_chat = {{ package = "hmod-voice_chat", path = "{path}" }}\n')
+    replace_once(sdk.GAME / "Cargo.toml", 'features = ["horizon-extras"]',
+                 'features = ["horizon-extras", "voice-chat-engine"]')
     replace_once(sdk.GAME / "Cargo.toml", target,
                  target + sdk.MARK + f'\nhmod-voice_chat = {{ path = "{path}" }}\n')
     sdk.BUILT.write_text(sdk.built_mods([plan]), encoding="utf-8")
@@ -214,26 +151,22 @@ def register(out, catalog):
     package.mkdir(parents=True, exist_ok=False)
     # Runtime package uses the original signed-off release content, not
     # generated Cargo metadata or the legacy mixin compiler's helper files.
-    with zipfile.ZipFile(ARCHIVE) as archive:
-        archive.extractall(package)
-    install_hud(out)
+    for name, data in files.items():
+        dest = package / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
     print(json.dumps({"mods": [{"id": plan["id"], "version": plan["version"]}]}))
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--bundle", type=Path, help="generate legacy staging bundle")
-    group.add_argument("--catalog", type=Path, help="register after native_stage")
+    parser.add_argument("--catalog", type=Path, required=True)
     args = parser.parse_args()
     out = args.output.resolve()
     extract(out)
     inline_opus(out)
-    if args.bundle:
-        translate_mixins(out, args.bundle.resolve())
-    else:
-        register(out, args.catalog.resolve())
+    register(out, args.catalog.resolve())
 
 if __name__ == "__main__":
     main()
