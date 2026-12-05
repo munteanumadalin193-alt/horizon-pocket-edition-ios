@@ -168,8 +168,7 @@ def install_hud(out):
         raise SystemExit("Voice Chat: cannot locate the staged HUD injection site")
     target = targets[0]
     helper = (out / "src/mixins/hud.rs").read_text(encoding="utf-8")
-    # Do not rely on an implicit ClientHost trait import in an engine module.
-    helper = helper.replace("game.on(vc::ID)", "game.options.mods.code_owner_enabled(vc::ID)")
+    # Game::on is already visible throughout crate::game; retain the original check.
     replace_once(target, anchor, anchor + "\n        voicechat_hud(self, batch, &mut corners);")
     with target.open("a", encoding="utf-8") as dest:
         dest.write("\n" + helper + "\n")
