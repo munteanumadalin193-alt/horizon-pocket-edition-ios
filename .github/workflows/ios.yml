@@ -507,4 +507,9 @@ jobs:
       - name: Start it in the Simulator
         env:
           CATALOG_MODS: ${{ inputs.catalog_mods }}
-        run: bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "$CATALOG_MODS"
+        run: |
+          set -euo pipefail
+          if [ -f "$RUNNER_TEMP/catalog-mods.json" ]; then
+            CATALOG_MODS=$(python3 -c 'import json, sys; print(",".join(m["id"] + "@" + m["version"] for m in json.load(open(sys.argv[1]))["mods"]))' "$RUNNER_TEMP/catalog-mods.json")
+          fi
+          bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "$CATALOG_MODS"
