@@ -503,6 +503,23 @@ jobs:
       # It starts while the app is bundled, a head start on its own start (which took 2 to 12
       # minutes before it took the app). Not before the build: on GitHub's Macs (3 cores, 7 GB) a
       # Simulator started then slowed the build from 26-38 minutes to 49 (run 46580393974).
+      - name: Install XcodeGen before booting the Simulator
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null; then
+            export HOMEBREW_NO_AUTO_UPDATE=1
+            export HOMEBREW_TEMP="$RUNNER_TEMP/homebrew-xcodegen"
+            mkdir -p "$HOMEBREW_TEMP"
+            chmod 700 "$HOMEBREW_TEMP"
+            for attempt in 1 2 3; do
+              if brew install xcodegen; then
+                break
+              fi
+              echo "::warning::XcodeGen installation attempt $attempt failed"
+              sleep 10
+            done
+          fi
+          xcodegen --version
       - name: Start the iPhone Simulator while the app is bundled
         run: bash tools/ci/ios_simulator_smoke.sh --boot
       - name: Bundle it for the Simulator
@@ -511,7 +528,6 @@ jobs:
           # The menu art and shader pack the app carries (no game tables: the game starts on
           # its installer, as on a phone before the game files are fetched).
           python3 tools/ios_prepare.py --art-only
-          command -v xcodegen >/dev/null || brew install xcodegen
           ( cd packaging/ios && xcodegen generate )
           HORIZON_GAME_PREBUILT=1 xcodebuild -project packaging/ios/HorizonPE.xcodeproj \
             -target HorizonPE -configuration Release -sdk iphonesimulator -arch arm64 \
