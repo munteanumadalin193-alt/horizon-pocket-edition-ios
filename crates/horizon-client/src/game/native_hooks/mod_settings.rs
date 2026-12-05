@@ -19,7 +19,7 @@ impl Game<'_> {
     }
     /// Engine bridge for the branch-local Raised mod; absent or disabled means vanilla.
     fn raised_setting(&self, key: &str) -> Option<mod_api::SettingValue> {
-        if !self.code_owner_enabled("raised") {
+        if !self.options.mods.code_owner_enabled("raised") {
             return None;
         }
         read_typed(&self.native_data_dir("raised"), "raised", key)
