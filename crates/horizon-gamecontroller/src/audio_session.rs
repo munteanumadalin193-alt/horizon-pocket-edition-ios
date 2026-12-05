@@ -25,6 +25,14 @@ pub fn play_beside_others() -> bool {
     }
 }
 
+/// Select and activate the duplex session before opening a microphone.
+pub fn play_and_record() -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    { ios::play_and_record() }
+    #[cfg(not(target_os = "ios"))]
+    { Err("AVAudioSession is only available on iOS".into()) }
+}
+
 #[cfg(target_os = "ios")]
 mod ios {
     use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
@@ -33,6 +41,32 @@ mod ios {
     // AVAudioSession lives in AVFAudio.
     #[link(name = "AVFAudio", kind = "framework")]
     unsafe extern "C" {}
+
+    pub fn play_and_record() -> Result<(), String> {
+        // SAFETY: AVAudioSession's shared instance and category/activation APIs
+        // are callable from the audio worker as well as the app thread.
+        let session: Option<Retained<AnyObject>> =
+            unsafe { msg_send![class!(AVAudioSession), sharedInstance] };
+        let session = session.ok_or("AVAudioSession unavailable")?;
+        let category = NSString::from_str("AVAudioSessionCategoryPlayAndRecord");
+        // AVAudioSessionCategoryOptionAllowBluetooth (HFP) | DefaultToSpeaker.
+        let options: usize = (1 << 2) | (1 << 3);
+        let configured: bool = unsafe {
+            msg_send![&*session, setCategory: &*category, withOptions: options,
+                error: std::ptr::null_mut::<*mut AnyObject>()]
+        };
+        if !configured {
+            return Err("AVAudioSession rejected PlayAndRecord".into());
+        }
+        let active: bool = unsafe {
+            msg_send![&*session, setActive: true,
+                error: std::ptr::null_mut::<*mut AnyObject>()]
+        };
+        if !active {
+            return Err("AVAudioSession activation failed".into());
+        }
+        Ok(())
+    }
 
     pub fn play_beside_others() -> bool {
         // SAFETY: a class method returning the shared session; any thread may call it.

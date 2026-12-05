@@ -108,6 +108,98 @@ def replace_once(path, old, new):
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
+def adapt_audio(files):
+    """Adapt the pinned CPAL helper without changing the release archive."""
+    name = "src/mixins/audio.rs"
+    source = files[name].decode("utf-8")
+
+    def change(old, new):
+        nonlocal source
+        if source.count(old) != 1:
+            raise SystemExit(f"Unexpected audio helper anchor: {old!r}")
+        source = source.replace(old, new, 1)
+
+    # Activate before either stream or device discovery: an Ambient session
+    # reports no microphone on iOS. Retry activation on every reopen.
+    change("    let (output, out_info) = match pick_device(host, &choice.1, false)",
+           "    let session = horizon_gamecontroller::audio_session::play_and_record();\n"
+           "    let (output, out_info) = match pick_device(host, &choice.1, false)")
+    change("    let (input, in_info) = match pick_device(host, &choice.0, true)\n"
+           '        .ok_or_else(|| "no microphone".into())\n'
+           "        .and_then(|d| open_input(&d, mic.clone()))",
+           "    let (input, in_info) = match session\n"
+           "        .and_then(|()| pick_device(host, &choice.0, true)\n"
+           '            .ok_or_else(|| "no microphone".into()))\n'
+           "        .and_then(|d| open_input(&d, mic.clone()))")
+
+    # Retain all advertised formats/rates, not only ranges spanning 48 kHz.
+    # Try the hardware default first and fall back to every usable range.
+    start = source.index("fn open_input(")
+    end = source.index("\nfn input<", start)
+    source = source[:start] + '''fn open_input(device: &cpal::Device, mic: Arc<MicQueue>) -> Result<(Stream, String), String> {
+    let name = device.name().unwrap_or_else(|_| "microphone".into());
+    let mut candidates = Vec::new();
+    let mut errors = Vec::new();
+    match device.default_input_config() {
+        Ok(config) => candidates.push(config),
+        Err(error) => errors.push(format!("default: {error}")),
+    }
+    match device.supported_input_configs() {
+        Ok(configs) => {
+            for range in configs {
+                let min = range.min_sample_rate().0;
+                let max = range.max_sample_rate().0;
+                if min == 0 || min > max || range.channels() == 0 {
+                    continue;
+                }
+                // Prefer 48 kHz if the range supports it; otherwise its
+                // nearest supported rate. Include endpoints for device quirks.
+                for rate in [SAMPLE_RATE.clamp(min, max), min, max] {
+                    candidates.push(range.clone().with_sample_rate(cpal::SampleRate(rate)));
+                }
+            }
+        }
+        Err(error) => errors.push(format!("supported: {error}")),
+    }
+    let mut attempted = Vec::new();
+    for supported in candidates {
+        let config = supported.config();
+        let format = supported.sample_format();
+        if config.channels == 0 || config.sample_rate.0 == 0 {
+            continue;
+        }
+        let key = (config.channels, config.sample_rate.0, format);
+        if attempted.contains(&key) {
+            continue;
+        }
+        attempted.push(key);
+        let stream = match format {
+            SampleFormat::F32 => input::<f32>(device, &config, mic.clone(), |v| v),
+            SampleFormat::I16 => input::<i16>(device, &config, mic.clone(), |v| v as f32 / 32768.0),
+            SampleFormat::I32 => input::<i32>(device, &config, mic.clone(), |v| (v as f64 / 2147483648.0) as f32),
+            SampleFormat::U16 => input::<u16>(device, &config, mic.clone(), |v| v as f32 / 32768.0 - 1.0),
+            _ => continue,
+        };
+        match stream.and_then(|stream| {
+            stream.play().map_err(|error| error.to_string())?;
+            Ok(stream)
+        }) {
+            Ok(stream) => {
+                eprintln!("voice_chat: microphone {} Hz, {} channels, {:?}", config.sample_rate.0, config.channels, format);
+                return Ok((stream, name));
+            }
+            Err(error) => errors.push(format!("{} Hz / {} ch / {:?}: {error}", config.sample_rate.0, config.channels, format)),
+        }
+    }
+    Err(format!("no usable microphone format ({}): {}", name, errors.join("; ")))
+}
+''' + source[end:]
+    # The upstream Resampler already converts native rates to Opus 48 kHz.
+    # Only complete interleaved frames are valid for channel averaging.
+    change("for frame in data.chunks(channels) {", "for frame in data.chunks_exact(channels) {")
+    files[name] = source.encode("utf-8")
+
+
 def register(out, catalog):
     """Register the modern hook crate and supply the direct engine helpers."""
     files = {
@@ -140,6 +232,7 @@ def register(out, catalog):
             helper = files[name].decode("utf-8")
             helper = re.sub(r"(?m)^(\s*)//!", r"\1//", helper)
             files[name] = helper.encode("utf-8")
+    adapt_audio(files)
     sdk.unpack(ROOT / sdk.MODS_DIR, plan["id"], files, plan)
     sdk.workspace_member()
     path = f"../../{sdk.MODS_DIR}/voice_chat"
@@ -152,6 +245,15 @@ def register(out, catalog):
                  'features = ["horizon-extras", "voice-chat-engine"]')
     replace_once(sdk.GAME / "Cargo.toml", target,
                  target + sdk.MARK + f'\nhmod-voice_chat = {{ path = "{path}" }}\n')
+    # Only the Voice Chat edition changes startup audio policy. Normal builds
+    # continue using Ambient. The backend reactivates the session before input.
+    replace_once(sdk.GAME / "src/app.rs",
+                 'if !horizon_gamecontroller::audio_session::play_beside_others() {\n'
+                 '        eprintln!("Horizon: the audio session is not shared: other apps\' sound will stop");\n'
+                 '    }',
+                 'if let Err(error) = horizon_gamecontroller::audio_session::play_and_record() {\n'
+                 '        eprintln!("Horizon: Voice Chat audio session: {error}");\n'
+                 '    }')
     sdk.BUILT.write_text(sdk.built_mods([plan]), encoding="utf-8")
 
     package = catalog / "horizon-native-mods" / plan["id"]
