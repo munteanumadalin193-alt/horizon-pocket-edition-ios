@@ -25,6 +25,10 @@ impl Game<'_> {
         if self.sign_edit.is_some() || matches!(self.book, Some(BookScreen::Edit { .. })) {
             return true;
         }
+        #[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+        if self.screen == Screen::Mod && self.mod_screen_typing() {
+            return true;
+        }
         let focused = match self.screen {
             Screen::Chat | Screen::CommandBlock | Screen::Social => true,
             Screen::DebugOptions => self

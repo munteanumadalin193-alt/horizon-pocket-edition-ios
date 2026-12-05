@@ -200,6 +200,45 @@ def adapt_audio(files):
     files[name] = source.encode("utf-8")
 
 
+def adapt_keyboard(files):
+    """Expose the menu's existing field focus to Horizon's phone keyboard."""
+    def edit(name, old, new):
+        source = files[name].decode("utf-8")
+        if source.count(old) != 1:
+            raise SystemExit(f"Unexpected Voice Chat keyboard anchor: {name}: {old!r}")
+        files[name] = source.replace(old, new, 1).encode("utf-8")
+
+    edit("src/engine/menu.rs", "pub fn menu_is_open() -> bool {",
+         "pub fn menu_typing() -> bool {\n"
+         "    let v = voice();\n"
+         "    v.menu.open && v.menu.typing()\n"
+         "}\n\n"
+         "pub fn menu_is_open() -> bool {")
+    edit("src/engine/mod.rs", "key_char, key_label, menu_char,",
+         "menu_typing, key_char, key_label, menu_char,")
+    # Clear focus even if validation leaves the create/join screen open.
+    edit("src/engine/ui/mod.rs",
+         "if !matches!(other, Action::JoinWithPassword | Action::Create) {\n"
+         "                    self.focus = None;\n"
+         "                }",
+         "self.focus = None;")
+    # Consume the keyboard's Return on a focused field as a submission or
+    # focus dismissal. The original menu key handler owns validation.
+    # A typed V/J/K must not trigger global voice chat controls.
+    edit("src/hooks.rs",
+         "        vc::key(vc::Key::PushToTalk, host.is_down(vc::ID, vc::KEY_PTT));",
+         "        if host.mod_screen() == Some(vc::ID) && vc::menu_typing() {\n"
+         "            vc::key(vc::Key::PushToTalk, false);\n"
+         "            vc::key(vc::Key::Whisper, false);\n"
+         "            for key in [vc::KEY_MUTE, vc::KEY_DISABLE, vc::KEY_MENU] {\n"
+         "                while host.consume_click(vc::ID, key) {}\n"
+         "            }\n"
+         "            config::save(host);\n"
+         "            return;\n"
+         "        }\n"
+         "        vc::key(vc::Key::PushToTalk, host.is_down(vc::ID, vc::KEY_PTT));")
+
+
 def register(out, catalog):
     """Register the modern hook crate and supply the direct engine helpers."""
     files = {
@@ -233,6 +272,7 @@ def register(out, catalog):
             helper = re.sub(r"(?m)^(\s*)//!", r"\1//", helper)
             files[name] = helper.encode("utf-8")
     adapt_audio(files)
+    adapt_keyboard(files)
     sdk.unpack(ROOT / sdk.MODS_DIR, plan["id"], files, plan)
     sdk.workspace_member()
     path = f"../../{sdk.MODS_DIR}/voice_chat"

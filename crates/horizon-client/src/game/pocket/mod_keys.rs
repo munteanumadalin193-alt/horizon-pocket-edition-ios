@@ -215,6 +215,10 @@ impl Game<'_> {
         if self.screen != Screen::Mod {
             self.mod_keys.typing = false;
         }
+        #[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+        if self.native_mod_screen() == Some(voice_chat::engine::ID) {
+            return voice_chat::engine::menu_typing();
+        }
         self.mod_keys.typing
     }
 
