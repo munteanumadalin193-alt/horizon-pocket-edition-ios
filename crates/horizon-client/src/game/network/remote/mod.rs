@@ -7035,6 +7035,8 @@ impl Game<'_> {
 
     /// One client tick while connected (Minecraft.tick with a ClientLevel).
     pub(super) fn tick_remote(&mut self) -> Result<()> {
+        #[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+        voicechat_tick(self);
         self.tick_remote_level()?;
         // The rockets boosting this player tick after it, also while it waits
         // for chunks.
@@ -16597,3 +16599,11 @@ mod movement_input_tests;
 #[cfg(test)]
 #[path = "player_tick_tests.rs"]
 mod player_tick_tests;
+
+// Voice Chat 1.0.3: the SDK staging script supplies the original helper.
+#[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../native-mods-build/voice_chat/src/mixins/tick.rs"));
+
+#[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+#[path = "../../../../../../native-mods-build/voice_chat/src/mixins/audio.rs"]
+pub(in crate::game) mod voicechat_audio;

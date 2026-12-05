@@ -214,6 +214,8 @@ impl Game<'_> {
         self.open_options_at(from_title, Page::Main);
     }
     pub(super) fn open_options_at(&mut self, from_title: bool, page: Page) {
+        #[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+        voicechat_options(self);
         #[cfg(any(target_os = "android", target_os = "ios"))]
         self.mobile_options_open();
         // Gameplay keys must not stay held behind the options screen, where
@@ -739,6 +741,8 @@ impl Game<'_> {
     }
     /// LanguageManager.setSelected + reload: translations, then re-wrap chat.
     pub(super) fn load_language(&mut self, code: &str) {
+        #[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+        voicechat_language(self, code);
         lang::set(lang::Language::load(&[&self.pack.source], code));
         self.refresh_remote_language();
         self.ui.chat.rescale(&self.gui.atlas);
@@ -1394,3 +1398,11 @@ mod menu_frame_cap_tests {
         assert_eq!(menu_frame_cap(30, true), 30);
     }
 }
+
+// Voice Chat 1.0.3: the SDK staging script supplies the original helper.
+#[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../native-mods-build/voice_chat/src/mixins/options.rs"));
+
+// Voice Chat 1.0.3: the SDK staging script supplies the original helper.
+#[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../native-mods-build/voice_chat/src/mixins/language.rs"));

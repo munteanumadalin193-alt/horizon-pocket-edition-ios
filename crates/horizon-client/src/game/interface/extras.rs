@@ -222,6 +222,8 @@ impl Game<'_> {
         }
         self.draw_pvp_hud(batch, &mut corners);
         self.native_render_gui_post(batch, &mut corners);
+        #[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+        voicechat_hud(self, batch, &mut corners);
         // Starling: the old hook, for the mods made for it (native_compat.rs).
         self.native_hud(batch, &mut corners);
     }
@@ -239,3 +241,7 @@ impl Game<'_> {
         if harmful { 50.0 } else { 25.0 }
     }
 }
+
+// Voice Chat 1.0.3: the SDK staging script supplies the original helper.
+#[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../native-mods-build/voice_chat/src/mixins/hud.rs"));

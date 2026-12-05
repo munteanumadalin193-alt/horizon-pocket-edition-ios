@@ -753,6 +753,8 @@ impl Game<'_> {
         marks: Marks,
         mut layouts: Option<&mut NameTagLayouts>,
     ) -> Vec<horizon_client::font::Patch> {
+        #[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+        voicechat_name_tag(self, o, lines, text_alpha, background, text_layer, light, unit, out);
         // Options.getBackgroundOpacity(0.25) black, as ARGB.color.
         const BACKGROUND: u32 = 0x3F00_0000;
         let axes = self.camera_text_axes();
@@ -1417,3 +1419,7 @@ mod tests {
         );
     }
 }
+
+// Voice Chat 1.0.3: the SDK staging script supplies the original helper.
+#[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../native-mods-build/voice_chat/src/mixins/name_tag.rs"));

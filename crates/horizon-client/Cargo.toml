@@ -153,6 +153,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 wgpu = { version = "30.0.1", default-features = false, features = ["gles"] }
 
 [features]
+# The iOS SDK stage supplies the Voice Chat dependency and original engine helpers.
+voice-chat-engine = []
 # Source retention only: not compiled/tested on the fork; incompatible with typed residency.
 # Do not enable (including via --all-features); integration is tracked in #3491.
 upstream-parallel-mobs = []

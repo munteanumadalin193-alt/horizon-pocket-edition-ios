@@ -3345,3 +3345,8 @@ mod concurrent_content_tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+// Voice Chat key labels are refreshed at the language and options hooks.
+#[cfg(all(target_os = "ios", feature = "voice-chat-engine"))]
+#[path = "../../../../../../native-mods-build/voice_chat/src/mixins/key_labels.rs"]
+pub(in crate::game) mod voicechat_key_labels;
