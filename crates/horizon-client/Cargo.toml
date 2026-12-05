@@ -123,6 +123,8 @@ url = "2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
+# Voice Chat's injected native audio backend uses the same CoreAudio CPAL version as the renderer.
+cpal = "0.16"
 # The mods, resource packs and shader packs catalog (game/mod_catalog.rs), as Android's.
 starling-catalog = { path = "../starling-catalog" }
 # UIKit, GameController, CoreMotion, the Keychain and Files' picker (ios.rs, game/pad/ios.rs):

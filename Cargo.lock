@@ -1856,6 +1856,7 @@ dependencies = [
  "cap-std",
  "chacha20poly1305",
  "chrono",
+ "cpal",
  "crc32fast",
  "flate2",
  "fs4",
