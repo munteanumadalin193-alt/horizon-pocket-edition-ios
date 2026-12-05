@@ -133,6 +133,13 @@ def register(out, catalog):
         raise SystemExit("Unexpected Voice Chat runtime ID declaration")
     files["src/engine/mod.rs"] = engine.replace(old, 'pub const ID: &str = "voice_chat";').encode("utf-8")
     files["horizon-mod.toml"] = planning_files["horizon-mod.toml"]
+    # include! expands inside an existing engine module; inner documentation
+    # comments in upstream helper files are not legal at that position.
+    for name in sorted(files):
+        if name.startswith("src/mixins/") and name.endswith(".rs"):
+            helper = files[name].decode("utf-8")
+            helper = re.sub(r"(?m)^(\s*)//!", r"\1//", helper)
+            files[name] = helper.encode("utf-8")
     sdk.unpack(ROOT / sdk.MODS_DIR, plan["id"], files, plan)
     sdk.workspace_member()
     path = f"../../{sdk.MODS_DIR}/voice_chat"
