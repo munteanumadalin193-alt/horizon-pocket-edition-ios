@@ -93,7 +93,7 @@ jobs:
   # repository at a pinned commit: here it comes from this repository's cache, else from what
   # native-tool-keep.yml kept of it, so a build does not need that repository to be there.
   stage:
-    if: ${{ inputs.mods }}
+    if: ${{ inputs.mods || github.ref_name == 'voice-chat-mod' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -105,6 +105,7 @@ jobs:
           persist-credentials: false
       # First, so a mod id that isn't one stops the run in seconds.
       - name: Fetch and check the native mods
+        if: ${{ github.ref_name != 'voice-chat-mod' }}
         env:
           MODS: ${{ inputs.mods }}
         run: |
@@ -124,6 +125,17 @@ jobs:
           PY
           python3 tools/ios_native_mods.py fetch "$RUNNER_TEMP/index.json" "$RUNNER_TEMP/native" ${MODS//,/ }
           python3 tools/ios_native_mods.py info "$RUNNER_TEMP/native" "$GITHUB_SHA" > "$RUNNER_TEMP/native-mods.json"
+      - name: Translate Voice Chat for the legacy mixin stage
+        if: ${{ github.ref_name == 'voice-chat-mod' }}
+        env:
+          EXTRA_MODS: ${{ inputs.mods }}${{ inputs.catalog_mods }}
+        run: |
+          set -euo pipefail
+          if [ -n "$EXTRA_MODS" ]; then
+            echo '::error::Voice Chat branch builds require empty mods and catalog_mods inputs'
+            exit 1
+          fi
+          python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --bundle "$RUNNER_TEMP/native/bundles/voice_chat"
       - name: Install Rust
         run: bash tools/ci/rustup_install.sh --profile minimal
       - uses: Swatinem/rust-cache@v2
@@ -162,9 +174,13 @@ jobs:
           set -euo pipefail
           bash packaging/ios/native_stage.sh . "$RUNNER_TEMP/native/bundles" 2>&1 | tee "$RUNNER_TEMP/native-stage.log"
           mkdir -p "$RUNNER_TEMP/staged"
-          python3 tools/ios_native_mods.py names "$RUNNER_TEMP/native" > "$RUNNER_TEMP/staged/names.txt"
+          if [ "${GITHUB_REF_NAME}" = voice-chat-mod ]; then
+            echo 'voice_chat 1.0.3' > "$RUNNER_TEMP/staged/names.txt"
+          else
+            python3 tools/ios_native_mods.py names "$RUNNER_TEMP/native" > "$RUNNER_TEMP/staged/names.txt"
+            cp "$RUNNER_TEMP/native-mods.json" "$RUNNER_TEMP/staged/native-mods.json"
+          fi
           echo "::notice::built with $(cat "$RUNNER_TEMP/staged/names.txt")"
-          cp "$RUNNER_TEMP/native-mods.json" "$RUNNER_TEMP/staged/native-mods.json"
           cp "$RUNNER_TEMP/native-stage.log" "$RUNNER_TEMP/staged/native-stage.log"
           tar --exclude=./.git --exclude=./target -czf "$RUNNER_TEMP/staged/staged-source.tar.gz" .
           ls -l "$RUNNER_TEMP/staged"
@@ -190,14 +206,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify Voice Chat package compatibility before building
-        if: ${{ github.ref_name == 'voice-chat-mod' }}
-        run: |
-          python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source"
-          if [ ! -f "$RUNNER_TEMP/voice-chat-source/horizon-mixin.toml" ]; then
-            echo "::error::Voice Chat uses newer native mixins; the pinned legacy native_stage.sh cannot apply them. Refusing to produce an IPA without Voice Chat."
-            exit 1
-          fi
       - name: Check the Apple toolchain
         run: bash tools/ci/ios-toolchain.sh
       - name: Install Rust and its iOS standard library
@@ -214,20 +222,25 @@ jobs:
           save-if: ${{ !inputs.mods && !inputs.catalog_mods }}
       # The source with the older-format native mods applied, as the `stage` job left it.
       - uses: actions/download-artifact@v4
-        if: ${{ inputs.mods }}
+        if: ${{ inputs.mods || github.ref_name == 'voice-chat-mod' }}
         with:
           name: staged-source
           path: ${{ runner.temp }}/staged
       - name: Take the source with the native mods applied
-        if: ${{ inputs.mods }}
+        if: ${{ inputs.mods || github.ref_name == 'voice-chat-mod' }}
         run: |
           set -euo pipefail
           # Every file of the checkout goes first: the stage moves and drops some.
           git ls-files -z | xargs -0 rm -f
           tar -xzf "$RUNNER_TEMP/staged/staged-source.tar.gz"
-          cp "$RUNNER_TEMP/staged/native-mods.json" "$RUNNER_TEMP/native-mods.json"
+          if [ -f "$RUNNER_TEMP/staged/native-mods.json" ]; then
+            cp "$RUNNER_TEMP/staged/native-mods.json" "$RUNNER_TEMP/native-mods.json"
+          fi
           echo "::notice::built with $(cat "$RUNNER_TEMP/staged/names.txt")"
       # After the old-format mods: the stage writes the source anew, and these are crates beside it.
+      - name: Register Voice Chat and stage its runtime package
+        if: ${{ github.ref_name == 'voice-chat-mod' }}
+        run: python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       - name: Add the catalog mods to the program
         if: ${{ inputs.catalog_mods }}
         env:
@@ -400,14 +413,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify Voice Chat package compatibility before building
-        if: ${{ github.ref_name == 'voice-chat-mod' }}
-        run: |
-          python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source"
-          if [ ! -f "$RUNNER_TEMP/voice-chat-source/horizon-mixin.toml" ]; then
-            echo "::error::Voice Chat uses newer native mixins; the pinned legacy native_stage.sh cannot apply them. Refusing to produce an IPA without Voice Chat."
-            exit 1
-          fi
       - name: Check the Apple toolchain
         run: bash tools/ci/ios-toolchain.sh
       - name: Install Rust and its iOS standard library
@@ -418,6 +423,20 @@ jobs:
         with:
           shared-key: ios-lint-${{ env.IOS_TARGET }}
           cache-on-failure: true
+      - uses: actions/download-artifact@v4
+        if: ${{ github.ref_name == 'voice-chat-mod' }}
+        with:
+          name: staged-source
+          path: ${{ runner.temp }}/staged
+      - name: Restore Voice Chat staged engine for lint
+        if: ${{ github.ref_name == 'voice-chat-mod' }}
+        run: |
+          set -euo pipefail
+          git ls-files -z | xargs -0 rm -f
+          tar -xzf "$RUNNER_TEMP/staged/staged-source.tar.gz"
+      - name: Register Voice Chat and stage its runtime package
+        if: ${{ github.ref_name == 'voice-chat-mod' }}
+        run: python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       - name: Lint the game for iOS
         run: |
           cargo clippy --keep-going --target "$IOS_TARGET" -p horizon-ios-game \
@@ -452,20 +471,25 @@ jobs:
           save-if: ${{ !inputs.mods && !inputs.catalog_mods }}
       # The source with the older-format native mods applied, as the `stage` job left it.
       - uses: actions/download-artifact@v4
-        if: ${{ inputs.mods }}
+        if: ${{ inputs.mods || github.ref_name == 'voice-chat-mod' }}
         with:
           name: staged-source
           path: ${{ runner.temp }}/staged
       - name: Take the source with the native mods applied
-        if: ${{ inputs.mods }}
+        if: ${{ inputs.mods || github.ref_name == 'voice-chat-mod' }}
         run: |
           set -euo pipefail
           # Every file of the checkout goes first: the stage moves and drops some.
           git ls-files -z | xargs -0 rm -f
           tar -xzf "$RUNNER_TEMP/staged/staged-source.tar.gz"
-          cp "$RUNNER_TEMP/staged/native-mods.json" "$RUNNER_TEMP/native-mods.json"
+          if [ -f "$RUNNER_TEMP/staged/native-mods.json" ]; then
+            cp "$RUNNER_TEMP/staged/native-mods.json" "$RUNNER_TEMP/native-mods.json"
+          fi
           echo "::notice::built with $(cat "$RUNNER_TEMP/staged/names.txt")"
       # After the old-format mods: the stage writes the source anew, and these are crates beside it.
+      - name: Register Voice Chat and stage its runtime package
+        if: ${{ github.ref_name == 'voice-chat-mod' }}
+        run: python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source" --catalog "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       - name: Add the catalog mods to the program
         if: ${{ inputs.catalog_mods }}
         env:
@@ -508,5 +532,5 @@ jobs:
           fi
       - name: Start it in the Simulator
         env:
-          CATALOG_MODS: ${{ inputs.catalog_mods }}
+          CATALOG_MODS: ${{ github.ref_name == 'voice-chat-mod' && 'voice_chat@1.0.3' || inputs.catalog_mods }}
         run: bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "$CATALOG_MODS"
