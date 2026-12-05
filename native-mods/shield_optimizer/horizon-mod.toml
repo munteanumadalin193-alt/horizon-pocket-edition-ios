@@ -1,0 +1,14 @@
+id = "shield_optimizer"
+name = "Shield Optimizer"
+version = "0.1.0"
+description = "Removes the default shield blocking delay."
+authors = []
+license = "MIT"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "918e42fe35a0aaef2a83bab47368627e2dd4e12c"
+mixins = "5a64af938ec86b00d53d16a408aabc0038fb3e57"
