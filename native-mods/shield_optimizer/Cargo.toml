@@ -1,10 +1,9 @@
 [package]
-name = "shield_optimizer"
+name = "shield-optimizer"
 version = "0.1.0"
-edition = "2021"
-
-[lib]
-crate-type = ["cdylib", "rlib"]
+edition = "2024"
+publish = false
 
 [dependencies]
+horizon-mod-api = { path = "../../crates/horizon-mod-api" }
 serde_json = "1"
