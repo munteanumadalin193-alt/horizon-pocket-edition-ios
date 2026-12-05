@@ -10,7 +10,7 @@ impl Hooks for ShieldOptimizer {
     fn modify_default_components(
         &self,
         _: &dyn DataLoadContext,
-        event: &mut ModifyDefaultComponentsEvent<'_, '_>,
+        event: &mut ModifyDefaultComponentsEvent<'_>,
     ) {
         optimize(event.item, event.components);
     }
