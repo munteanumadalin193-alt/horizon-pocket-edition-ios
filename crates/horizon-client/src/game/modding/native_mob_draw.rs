@@ -150,6 +150,12 @@ impl Game<'_> {
     pub(in crate::game) fn render_canceled(&self, id: u32) -> bool {
         FRAME.with_borrow(|frame| !frame.canceled.is_empty() && frame.canceled.contains(&id))
     }
+    /// Also omit the supplemental passes for a mob hidden before submission.
+    pub(in crate::game) fn skip_mob_render_this_frame(&self, id: u32) {
+        FRAME.with_borrow_mut(|frame| {
+            frame.canceled.insert(id);
+        });
+    }
     /// Whether this window's own player was canceled this frame.
     pub(in crate::game) fn own_render_canceled(&self) -> bool {
         u32::try_from(self.own_entity_id()).is_ok_and(|id| self.render_canceled(id))

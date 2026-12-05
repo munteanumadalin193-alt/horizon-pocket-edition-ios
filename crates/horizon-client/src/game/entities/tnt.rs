@@ -764,7 +764,6 @@ impl Game<'_> {
             ) {
                 continue;
             }
-            self.mark_motion(out.len(), Self::MOTION_OBJECT | u64::from(t.id));
             let fuse = t.fuse as f32 - alpha as f32 + 1.0;
             let scale = if fuse < 10.0 {
                 let g = (1.0 - fuse / 10.0).clamp(0.0, 1.0);
@@ -778,6 +777,12 @@ impl Game<'_> {
                 t.previous.y + (t.position.y - t.previous.y) * alpha + 0.5,
                 t.previous.z + (t.position.z - t.previous.z) * alpha,
             ) - camera;
+            let center = base + camera;
+            let radius = glam::DVec3::splat(f64::from(scale) * 0.5);
+            if self.native_object_hidden(t.id, center - radius, center + radius) {
+                continue;
+            }
+            self.mark_motion(out.len(), Self::MOTION_OBJECT | u64::from(t.id));
             let o = base.as_vec3();
             let light = self.world.light(
                 t.position.x.floor() as i32,

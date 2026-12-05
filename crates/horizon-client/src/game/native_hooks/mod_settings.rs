@@ -17,6 +17,16 @@ impl Game<'_> {
         let mod_id = mod_api::content::crash::current_native_mod()?;
         read_typed(&self.native_data_dir(mod_id), mod_id, key)
     }
+    /// Read branch-local culling settings once per render frame.
+    pub(in crate::game) fn entity_culling_config(&self) -> Option<::entity_culling::Config> {
+        let owner = ::entity_culling::ID;
+        if !self.options.mods.code_owner_enabled(owner) {
+            return None;
+        }
+        let dir = self.native_data_dir(owner);
+        ::entity_culling::Config::read(|key| read_typed(&dir, owner, key))
+    }
+
     /// The calling mod's toggle `key`: the player's choice, else its default.
     pub(in crate::game) fn setting_bool(&self, key: &str) -> Option<bool> {
         match self.own_setting(key)? {

@@ -1917,6 +1917,11 @@ struct Game<'a> {
     dynamic_resolution: horizon_client::dynamic_resolution::DynamicResolution,
     /// The mobs `mob_geometry` drew last frame (`lastEntityRenderStateCount`).
     rendered_mobs: std::cell::Cell<usize>,
+    /// Frame-local native mod config and eye, shared by the render submission paths.
+    entity_culling_frame: Option<(::entity_culling::Config, [f64; 3])>,
+    /// Culled and retained render candidates, for entities and block entities.
+    entity_culling_counts: std::cell::Cell<[usize; 4]>,
+    entity_culling_budget: std::cell::Cell<usize>,
     /// Whether a native mod requested background blur for this frame (`apply_screen_blur`).
     screen_blur_requested: std::cell::Cell<bool>,
     /// `ServerChunkCache.lastSpawnState` of each level: its spawnable chunks
@@ -5601,6 +5606,12 @@ impl Game<'_> {
         // LevelExtractor.extract: the transient blocks queued since the last frame.
         self.drain_transient_block_queue();
         self.prepare_entity_culling();
+        self.entity_culling_frame = self
+            .entity_culling_config()
+            .map(|config| (config, camera.to_array()));
+        self.entity_culling_counts.set([0; 4]);
+        self.entity_culling_budget
+            .set(entity_culling::MOD_VOXEL_BUDGET);
         self.prepare_occlusion_culling(camera);
         self.prepare_trims();
         self.begin_skinning();
@@ -5875,7 +5886,7 @@ impl Game<'_> {
                     v.intersects(o - glam::Vec3::ONE, o + glam::Vec3::splat(2.0))
                 })
             };
-            let camera_list: Vec<&([i32; 3], u32)> = r
+            let mut camera_list: Vec<&([i32; 3], u32)> = r
                 .visible_block_entities_in_frustum(
                     self.settings.chunk_fade,
                     camera,
@@ -5962,6 +5973,31 @@ impl Game<'_> {
                 font: Some(&self.gui.atlas.font),
                 dynamic_visible: Some(&dynamic_visible),
             };
+            let trace_blocks = self.entity_culling_frame.is_some_and(|(config, _)| {
+                config.enabled && config.block_entities && !self.pack_shadow_casters.0
+            });
+            let camera_count = camera_list.len();
+            if self.entity_culling_frame.is_some() {
+                camera_list.retain(|block| {
+                    let (pos, state) = **block;
+                    let target = ::entity_culling::Target::block_entity(
+                        &*self.res.facts().get(BlockStateId(state)).name == "minecraft:beacon",
+                    );
+                    if trace_blocks
+                        && target != ::entity_culling::Target::Exempt
+                        && !off_screen(state)
+                        && let Some((lo, hi)) = self
+                            .res
+                            .block_entity_render()
+                            .voxel_culling_bounds(&scene, pos, state)
+                    {
+                        return !self.native_entity_hidden(target, lo.to_array(), hi.to_array());
+                    }
+                    self.count_entity_culling(true, false);
+                    true
+                });
+            }
+            let block_culling_changed_batch = camera_list.len() != camera_count;
             let visible = camera_list.into_iter().chain(shadow_only.iter().copied());
             let block_entity_cache = CacheOptions {
                 shulker_boxes: self.settings.horizon.cache_shulker_boxes,
@@ -5977,7 +6013,9 @@ impl Game<'_> {
             // through the per-vertex occlusion callback both repeats that work
             // and disables their per-section GPU cache. Shader packs still need
             // per-entity span marks, so they keep the callback path.
-            if self.pack_ids.is_some() {
+            // A GPU section batch has no per-block visibility mask. Keep using
+            // the CPU model cache when this mod filters individual submissions.
+            if self.pack_ids.is_some() || block_culling_changed_batch {
                 let section_revision = |pos| r.block_entity_section_revision(pos);
                 static_block_entity_stats = self
                     .res
@@ -6117,6 +6155,18 @@ impl Game<'_> {
             if !falling_block_visible(f.state, self.world.block(x, y, z)) {
                 continue;
             }
+            if self.entity_culling_frame.is_some()
+                && let Some([lo, hi]) = self.pack.render.model_catalog.render_bounds(f.state)
+            {
+                let center = p + camera;
+                if self.native_object_hidden(
+                    f.id,
+                    center + glam::DVec3::from(lo.map(f64::from)),
+                    center + glam::DVec3::from(hi.map(f64::from)),
+                ) {
+                    continue;
+                }
+            }
             let Some((_, tint)) = self.falling_block_face_sprite(f.state) else {
                 continue;
             };
@@ -6238,6 +6288,11 @@ impl Game<'_> {
                 if orb_view.is_some_and(|view| {
                     forward.dot(c) < 0.0 && !entity_culling::orb_in_view(view, c)
                 }) {
+                    continue;
+                }
+                let center = p + camera;
+                let radius = glam::DVec3::splat(0.3);
+                if self.native_object_hidden(o.id, center - radius, center + radius) {
                     continue;
                 }
                 let icon = o.icon();
@@ -11406,6 +11461,9 @@ impl<'a> Game<'a> {
             gpu_culling_auto: horizon_client::autotune::GpuCullingAuto::new(),
             dynamic_resolution: Default::default(),
             rendered_mobs: Default::default(),
+            entity_culling_frame: None,
+            entity_culling_counts: Default::default(),
+            entity_culling_budget: Default::default(),
             screen_blur_requested: Default::default(),
             spawn_counts: HashMap::new(),
             spawn_policies: HashMap::new(),

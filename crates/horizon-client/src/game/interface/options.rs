@@ -288,6 +288,11 @@ impl Game<'_> {
         if ui.controller_open() {
             ui.set_controller_context(context);
         }
+        ui.entity_culling_counts = self
+            .player
+            .as_ref()
+            .and(self.entity_culling_frame)
+            .map(|_| self.entity_culling_counts.get());
         let cursor = self.options_pointer(&mut ui);
         self.ui.options = ui;
         let output = self

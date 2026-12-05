@@ -7811,6 +7811,15 @@ impl Game<'_> {
         let scale = self.view_scale();
         self.rendered_mobs.set(0);
         let (skinning, listened) = (self.skinning(), self.mob_render_listened());
+        let trace_mobs = self
+            .entity_culling_frame
+            .is_some_and(|(config, _)| config.enabled)
+            && self
+                .res
+                .mob_data()
+                .cem
+                .read()
+                .is_ok_and(|models| models.is_empty());
         // What custom entity model animations read of the frame.
         horizon_client::mobs::cem_anim::set_frame(horizon_client::mobs::cem_anim::Frame {
             time: self.world.game_time as f64 + alpha,
@@ -7871,7 +7880,34 @@ impl Game<'_> {
             if mob.invisible && outline.is_none() && !layers_only {
                 continue;
             }
+            if self.entity_culling_frame.is_some() {
+                let target = ::entity_culling::Target::entity(
+                    is_player,
+                    outline.is_some() || mob.is_currently_glowing(),
+                    mob.species() == Species::Wither,
+                );
+                let exempt = !trace_mobs
+                    || target == ::entity_culling::Target::Exempt
+                    || !mob.kind.id.starts_with("minecraft:")
+                    || (0..6).any(|slot| mob.extra.slot_stack(slot).is_some())
+                    || beam.is_some()
+                    || mob.extra.leash.is_some()
+                    || listened;
+                if exempt {
+                    self.count_entity_culling(false, false);
+                } else {
+                    use super::entity::RenderEntityBounds;
+                    let bounds = mob.render_bounds(alpha);
+                    let lo = bounds.min_position();
+                    let hi = bounds.max_position();
+                    if self.native_entity_hidden(target, [lo.x, lo.y, lo.z], [hi.x, hi.y, hi.z]) {
+                        self.skip_mob_render_this_frame(mob.id);
+                        continue;
+                    }
+                }
+            }
             let culling = if PRECHECK
+                && self.entity_culling_frame.is_none()
                 && outline.is_none()
                 && !is_player
                 && mob.kind.id.starts_with("minecraft:")

@@ -1266,6 +1266,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "entity_culling"
+version = "0.1.0"
+dependencies = [
+ "horizon-mod-api",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1857,6 +1864,7 @@ dependencies = [
  "chacha20poly1305",
  "chrono",
  "crc32fast",
+ "entity_culling",
  "flate2",
  "fs4",
  "getrandom 0.3.4",

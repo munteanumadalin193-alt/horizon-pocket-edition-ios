@@ -2533,6 +2533,8 @@ pub struct MusicGroup {
     pub tracks: Vec<MusicTrack>,
 }
 pub struct OptionsUi {
+    /// Last world frame's culled and retained candidates for Entity Culling.
+    pub entity_culling_counts: Option<[usize; 4]>,
     frame_draw: Option<draw::FrameDraw>,
     pub stack: Vec<Page>,
     scroll: f32,
@@ -2762,6 +2764,7 @@ impl Default for OptionsUi {
         custom_send.max_length = 256;
         custom_send.focused = false;
         Self {
+            entity_culling_counts: None,
             frame_draw: None,
             stack: vec![Page::Main],
             scroll: 0.0,
@@ -4417,6 +4420,25 @@ impl OptionsUi {
                 ),
             };
             rows.push(Row::Buttons(widget, None));
+        }
+        if m.id == "entity_culling"
+            && let Some(
+                [
+                    entities_culled,
+                    entities_rendered,
+                    blocks_culled,
+                    blocks_rendered,
+                ],
+            ) = self.entity_culling_counts
+        {
+            rows.push(Row::Note(lang::tr(
+                "entity_culling.stats.entities",
+                &[&entities_culled, &entities_rendered],
+            )));
+            rows.push(Row::Note(lang::tr(
+                "entity_culling.stats.blocks",
+                &[&blocks_culled, &blocks_rendered],
+            )));
         }
         rows
     }

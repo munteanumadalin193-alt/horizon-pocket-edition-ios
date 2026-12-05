@@ -884,7 +884,14 @@ impl Game<'_> {
             let culling = entity.then(|| {
                 // The posed envelope walks every model point in every copy;
                 // with culling off the decision is `Bypass` whatever it holds.
-                if self.settings.horizon.entity_culling == EntityCullingMode::Off {
+                if self.settings.horizon.entity_culling == EntityCullingMode::Off
+                    && !self
+                        .entity_culling_frame
+                        .is_some_and(|(config, _)| config.enabled)
+                {
+                    if self.entity_culling_frame.is_some() {
+                        self.count_entity_culling(false, false);
+                    }
                     return EntityCullDecision::Bypass;
                 }
                 state

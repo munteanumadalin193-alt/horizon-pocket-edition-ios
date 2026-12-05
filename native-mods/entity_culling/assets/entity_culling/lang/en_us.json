@@ -1,0 +1,8 @@
+{
+  "entity_culling.enabled": "Entity Culling",
+  "entity_culling.block_entities": "Cull Block Entities",
+  "entity_culling.distance": "Maximum Trace Distance (blocks)",
+  "entity_culling.margin": "Bounding Box Margin (blocks)",
+  "entity_culling.stats.entities": "Entities · %s culled / %s retained",
+  "entity_culling.stats.blocks": "Block entities · %s culled / %s retained"
+}

@@ -1748,6 +1748,25 @@ impl BlockEntityRenderer {
         (lo, hi)
     }
 
+    /// Conservative bounds for vanilla block-entity models before submission.
+    /// Effects with independent or off-screen geometry are kept visible.
+    pub fn voxel_culling_bounds(
+        &self,
+        scene: &Scene,
+        pos: [i32; 3],
+        state: u32,
+    ) -> Option<(DVec3, DVec3)> {
+        let kind = self.kind(state);
+        if !matches!(
+            kind,
+            Kind::Chest { .. } | Kind::Sign { .. } | Kind::Banner { .. } | Kind::Skull { .. }
+        ) || !Arc::ptr_eq(&self.shapes(), &self.vanilla)
+        {
+            return None;
+        }
+        Some(self.dynamic_bounds(scene, pos, kind, None))
+    }
+
     fn is_dynamic_visible(
         &self,
         scene: &Scene,

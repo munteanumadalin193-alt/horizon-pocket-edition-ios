@@ -4,11 +4,14 @@ use super::{
     entity::RenderEntityBounds,
     occlusion_culling::{QuerySource, SyncOccluder},
 };
+use ::entity_culling::Target;
 use horizon_client::graphics::EntityCullingMode;
 use horizon_client::mobs::Species;
 use horizon_core::geometry::{Aabb, Vec3};
 
 const MAX_ENTITY_SECTION_COVERAGE: i64 = 50;
+/// Cap the added world reads on dense scenes. Unproven candidates keep drawing.
+pub(super) const MOD_VOXEL_BUDGET: usize = 24_576;
 
 /// The orb quad is asymmetric about its translated centre: its farthest corner
 /// is sqrt(0.15² + 0.225²) blocks away. A sphere covers every billboard rotation
@@ -167,6 +170,63 @@ impl Game<'_> {
         self.occlusion_hidden(None, 0, Some(bounds))
     }
 
+    /// The branch-local mod's pre-submit test. Missing/dirty render sections
+    /// never provide proof that a voxel is hiding geometry.
+    pub(in crate::game) fn native_entity_hidden(
+        &self,
+        target: Target,
+        lo: [f64; 3],
+        hi: [f64; 3],
+    ) -> bool {
+        let Some((config, camera)) = self.entity_culling_frame else {
+            return false;
+        };
+        let mut occluder = None;
+        let mut budget = self.entity_culling_budget.get();
+        let hidden = budget > 0
+            && !self.pack_shadow_casters.0
+            && config.hides(target, camera, lo, hi, |pos| {
+                if budget == 0 {
+                    return false;
+                }
+                budget -= 1;
+                occluder
+                    .get_or_insert_with(|| {
+                        SyncOccluder::new(
+                            &self.world,
+                            self.res.facts(),
+                            self.renderer.as_ref(),
+                            &self.streaming,
+                            &self.pending_uploads,
+                        )
+                    })
+                    .ready(pos)
+            });
+        self.entity_culling_budget.set(budget);
+        self.count_entity_culling(target == Target::BlockEntity, hidden);
+        hidden
+    }
+
+    pub(in crate::game) fn native_object_hidden(
+        &self,
+        id: u32,
+        lo: glam::DVec3,
+        hi: glam::DVec3,
+    ) -> bool {
+        self.entity_culling_frame.is_some()
+            && self.native_entity_hidden(
+                Target::entity(false, self.tracked_entity_glowing(id), false),
+                lo.to_array(),
+                hi.to_array(),
+            )
+    }
+
+    pub(in crate::game) fn count_entity_culling(&self, block: bool, hidden: bool) {
+        let mut counts = self.entity_culling_counts.get();
+        counts[usize::from(block) * 2 + usize::from(!hidden)] += 1;
+        self.entity_culling_counts.set(counts);
+    }
+
     /// Cull from the shared entity AABB before generating its model vertices.
     pub(super) fn entity_cull_decision<T: RenderEntityBounds>(
         &self,
@@ -183,9 +243,19 @@ impl Game<'_> {
         entity: &T,
         render_bounds: Aabb,
     ) -> EntityCullDecision {
+        let target = Target::entity(
+            u32::try_from(self.own_entity_id()) == Ok(entity.render_id()),
+            entity.render_glowing(self),
+            false,
+        );
+        let lo = render_bounds.min_position();
+        let hi = render_bounds.max_position();
+        if self.native_entity_hidden(target, [lo.x, lo.y, lo.z], [hi.x, hi.y, hi.z]) {
+            return EntityCullDecision::Hidden;
+        }
         if self.settings.horizon.entity_culling == EntityCullingMode::Off
             || self.pack_shadow_casters.0
-            || entity.render_glowing(self)
+            || target == Target::Exempt
         {
             return EntityCullDecision::Bypass;
         }

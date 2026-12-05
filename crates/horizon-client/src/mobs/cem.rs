@@ -180,6 +180,11 @@ impl CemModels {
         (Self { layers }, standing_species)
     }
 
+    /// Whether a pack supplies any layers outside the vanilla model set.
+    pub fn is_empty(&self) -> bool {
+        self.layers.is_empty()
+    }
+
     pub fn layer(&self, key: &str) -> Option<&CemLayer> {
         self.layers.get(key)
     }
