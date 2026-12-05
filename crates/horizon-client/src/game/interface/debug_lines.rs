@@ -250,7 +250,7 @@ impl Game<'_> {
         let mut columns = [Vec::new(), Vec::new()];
         let reduced = self.reduced_debug_info();
         let mut module = |id: &str, title: &str, values: Vec<String>| {
-            if !enabled(id) || values.is_empty() { return; }
+            if !enabled(id) || !values.iter().any(|line| !line.is_empty()) { return; }
             let column = &mut columns[usize::from(enabled(&format!("{id}_right")))];
             if !column.is_empty() {
                 column.extend((0..spacing).map(|_| (String::new(), 0)));
@@ -266,30 +266,28 @@ impl Game<'_> {
         let mut d = Displayer::default();
         self.debug_fps_line(&mut d);
         module("fps", "FPS", collect(d));
-        if !reduced {
-            if let Some(p) = self.player.as_ref() {
-                let pos = overlay::position([p.position.x, p.position.y, p.position.z], self.yaw, self.pitch, self.dim.id(), self.streaming.forced.len());
-                module("coordinates", "Coordinates", vec![pos[0].clone(), pos[1].clone(), pos[4].clone()]);
-                module("facing", "Facing", vec![pos[3].clone()]);
-                let mut d = Displayer::default();
-                self.debug_biome_line(&mut d);
-                module("biome", "Biome", collect(d));
-                if let Some(feet) = self.debug_feet() {
-                    let light = self.world.light(feet[0], feet[1], feet[2]);
-                    module("lighting", "Lighting", vec![overlay::light_line(light >> 4, light & 15)]);
-                }
-                let mut d = Displayer::default();
-                self.debug_chunk_render_line(&mut d);
-                self.debug_chunk_source_lines(&mut d, None);
-                let mut chunks = vec![pos[2].clone(), pos[5].clone()];
-                chunks.extend(collect(d));
-                module("chunks", "Chunks", chunks);
-                module("target_block", "Target Block", self.debug_looking_at_block(true));
-                module("target_entity", "Target Entity", self.crosshair_entity_type().into_iter().collect());
+        if !reduced && let Some(p) = self.player.as_ref() {
+            let pos = overlay::position([p.position.x, p.position.y, p.position.z], self.yaw, self.pitch, self.dim.id(), self.streaming.forced.len());
+            module("coordinates", "Coordinates", vec![pos[0].clone(), pos[1].clone(), pos[4].clone()]);
+            module("facing", "Facing", vec![pos[3].clone()]);
+            let mut d = Displayer::default();
+            self.debug_biome_line(&mut d);
+            module("biome", "Biome", collect(d));
+            if let Some(feet) = self.debug_feet() {
+                let light = self.world.light(feet[0], feet[1], feet[2]);
+                module("lighting", "Lighting", vec![overlay::light_line(light >> 4, light & 15)]);
             }
+            let mut d = Displayer::default();
+            self.debug_chunk_render_line(&mut d);
+            self.debug_chunk_source_lines(&mut d, None);
+            let mut chunks = vec![pos[2].clone(), pos[5].clone()];
+            chunks.extend(collect(d));
+            module("chunks", "Chunks", chunks);
+            module("target_block", "Target Block", self.debug_looking_at_block(true));
+            module("target_entity", "Target Entity", self.crosshair_entity_type().into_iter().collect());
         }
         if enabled("memory") && let Some(values) = self.memory_meter.borrow_mut().lines() {
-            module("memory", "Memory", values);
+            module("memory", "Memory", values.into_iter().collect());
         }
         if enabled("system") {
             let mut d = Displayer::default();

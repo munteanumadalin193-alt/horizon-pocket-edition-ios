@@ -231,6 +231,9 @@ jobs:
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
             | tee "$RUNNER_TEMP/catalog-mods.json"
+      - name: Stage branch-local BetterF3
+        if: ${{ github.ref_name == 'betterf3-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: python3 tools/ios_betterf3.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
@@ -346,6 +349,29 @@ jobs:
           path: xcode-build.log
           retention-days: 7
           if-no-files-found: ignore
+      - name: Verify BetterF3 is inside the unsigned IPA
+        if: ${{ github.ref_name == 'betterf3-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import zipfile
+          from pathlib import PurePosixPath
+          prefix = PurePosixPath('Payload/HorizonPE.app')
+          with zipfile.ZipFile('HorizonPE-iOS-unsigned.ipa') as ipa:
+              names = set(ipa.namelist())
+              required = [
+                  prefix / 'catalog-mods.json',
+                  prefix / 'horizon-native-mods/betterf3/horizon-mod.toml',
+                  prefix / 'horizon-native-mods/betterf3/Cargo.toml',
+                  prefix / 'horizon-native-mods/betterf3/src/lib.rs',
+              ]
+              missing = [str(p) for p in required if str(p) not in names]
+              if missing:
+                  raise SystemExit(f'BetterF3 package files missing: {missing}')
+              catalog = json.loads(ipa.read(str(required[0])))
+              if not any(m['id'] == 'betterf3' and m['version'] == '0.1.0' for m in catalog['mods']):
+                  raise SystemExit('BetterF3 0.1.0 missing from IPA catalog')
+          PY
       - name: Check the distributable carries no Mojang files
         run: |
           python3 - <<'PY'
@@ -402,6 +428,14 @@ jobs:
         with:
           shared-key: ios-lint-${{ env.IOS_TARGET }}
           cache-on-failure: true
+      - name: Stage branch-local BetterF3
+        if: ${{ github.ref_name == 'betterf3-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: python3 tools/ios_betterf3.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
+      - name: Check and test BetterF3
+        if: ${{ github.ref_name == 'betterf3-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: |
+          cargo check --target "$IOS_TARGET" -p hmod-betterf3
+          cargo test -p hmod-betterf3 --lib
       - name: Lint the game for iOS
         run: |
           cargo clippy --keep-going --target "$IOS_TARGET" -p horizon-ios-game \
@@ -461,6 +495,9 @@ jobs:
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
             | tee "$RUNNER_TEMP/catalog-mods.json"
+      - name: Stage branch-local BetterF3
+        if: ${{ github.ref_name == 'betterf3-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: python3 tools/ios_betterf3.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       - name: Build the game for the Simulator
         run: cargo build --release --keep-going --target "$IOS_TARGET" -p horizon-ios-game
       # It starts while the app is bundled, a head start on its own start (which took 2 to 12

@@ -329,6 +329,7 @@ impl Game<'_> {
             return;
         }
         self.betterf3_slide.set((0.0, None));
+        self.betterf3_columns.borrow_mut().iter_mut().for_each(Vec::clear);
         if !self.debug_entries.any_enabled(self.debug, reduced)
             || (self.ui.hide_gui && !screen_open)
         {
@@ -413,10 +414,13 @@ impl Game<'_> {
         let (old, last) = self.betterf3_slide.get();
         let duration = range("animation_ms", 200.0);
         let dt = last.map_or(0.0, |at| now.duration_since(at).as_secs_f32() * 1000.0);
-        let step = if duration <= 0.0 || last.is_none() { 1.0 } else { dt / duration as f32 };
+        let step = if duration <= 0.0 { 1.0 } else { dt / duration as f32 };
         let progress = if self.debug { (old + step).min(1.0) } else { (old - step).max(0.0) };
         self.betterf3_slide.set((progress, Some(now)));
-        if progress == 0.0 { return; }
+        if progress == 0.0 {
+            self.betterf3_columns.borrow_mut().iter_mut().for_each(Vec::clear);
+            return;
+        }
         // Never retain unrestricted world data across a reduced-debug transition.
         if self.debug || self.reduced_debug_info() {
             *self.betterf3_columns.borrow_mut() = self.betterf3_lines(size.map(|v| v as i32));
