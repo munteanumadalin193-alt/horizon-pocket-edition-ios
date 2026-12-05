@@ -48,7 +48,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Horizon Pocket Edition is an iOS port of Horizon, based on Starling; all MIT licensed. Not an official Minecraft product; not approved by or associated with Mojang or Microsoft.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>A native mod built into this app asked to use the microphone.</string>
+	<string>Voice Chat uses the microphone for proximity voice chat and its live microphone level meter when enabled.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<!-- With UIFileSharingEnabled, this is what lists Documents under "On My iPhone" in the Files app:

@@ -1,0 +1,30 @@
+name: Import pinned Voice Chat archive
+on:
+  push:
+    branches: [voice-chat-mod]
+    paths:
+      - .github/workflows/import-voice-chat.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.ref == 'refs/heads/voice-chat-mod'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: voice-chat-mod
+      - name: Import exact verified release bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          path=native-mods/voice_chat/voice_chat.hmod
+          mkdir -p "$(dirname "$path")"
+          curl --fail --location --retry 3 https://github.com/JKearnsl/voice-chat/releases/download/v1.0.3/voice_chat.hmod -o "$RUNNER_TEMP/voice_chat.hmod"
+          echo "09bf106420f68795d0932ec6e58a7914097d53fbdb3ee5d564d1fdc2f5b4d301  $RUNNER_TEMP/voice_chat.hmod" | sha256sum -c -
+          cp "$RUNNER_TEMP/voice_chat.hmod" "$path"
+          git add -- "$path"
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import exact Voice Chat 1.0.3 hmod archive'
+          git push origin HEAD:refs/heads/voice-chat-mod

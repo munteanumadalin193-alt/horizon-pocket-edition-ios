@@ -190,6 +190,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify Voice Chat package compatibility before building
+        if: ${{ github.ref_name == 'voice-chat-mod' }}
+        run: |
+          python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source"
+          if [ ! -f "$RUNNER_TEMP/voice-chat-source/horizon-mixin.toml" ]; then
+            echo "::error::Voice Chat uses newer native mixins; the pinned legacy native_stage.sh cannot apply them. Refusing to produce an IPA without Voice Chat."
+            exit 1
+          fi
       - name: Check the Apple toolchain
         run: bash tools/ci/ios-toolchain.sh
       - name: Install Rust and its iOS standard library
@@ -392,6 +400,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify Voice Chat package compatibility before building
+        if: ${{ github.ref_name == 'voice-chat-mod' }}
+        run: |
+          python3 tools/ios_voice_chat.py "$RUNNER_TEMP/voice-chat-source"
+          if [ ! -f "$RUNNER_TEMP/voice-chat-source/horizon-mixin.toml" ]; then
+            echo "::error::Voice Chat uses newer native mixins; the pinned legacy native_stage.sh cannot apply them. Refusing to produce an IPA without Voice Chat."
+            exit 1
+          fi
       - name: Check the Apple toolchain
         run: bash tools/ci/ios-toolchain.sh
       - name: Install Rust and its iOS standard library
