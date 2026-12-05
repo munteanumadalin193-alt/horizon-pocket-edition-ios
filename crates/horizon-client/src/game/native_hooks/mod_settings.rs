@@ -19,7 +19,7 @@ impl Game<'_> {
     }
     /// Engine bridge for the branch-local Raised mod; absent or disabled means vanilla.
     fn raised_setting(&self, key: &str) -> Option<mod_api::SettingValue> {
-        if !mod_api::__private::mod_index("raised").is_some_and(mod_api::__private::mod_index_on) {
+        if !self.code_owner_enabled("raised") {
             return None;
         }
         read_typed(&self.native_data_dir("raised"), "raised", key)
@@ -37,7 +37,10 @@ impl Game<'_> {
     }
 
     pub(in crate::game) fn raised_selection_fix(&self) -> bool {
-        matches!(self.raised_setting("selection_fix"), Some(mod_api::SettingValue::Toggle(true)))
+        matches!(
+            self.raised_setting("selection_fix"),
+            Some(mod_api::SettingValue::Toggle(true))
+        )
     }
 
     /// The calling mod's toggle `key`: the player's choice, else its default.

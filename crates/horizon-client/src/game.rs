@@ -5173,11 +5173,20 @@ impl Game<'_> {
                         let x = (wi / 2 - 92 + inputs.selected * 20) as f32;
                         let y = (hi - 23) as f32;
                         hud_layout::paint(batch, atlas, &draws[..1]);
-                        if let Some(rect) = atlas.sprites.get("raised:gui/sprites/hud/hotbar_selection").copied() {
+                        if let Some(rect) = atlas
+                            .sprites
+                            .get("raised:gui/sprites/hud/hotbar_selection")
+                            .copied()
+                            .filter(|rect| rect.w == rect.h && rect.w > 0)
+                        {
                             batch.rect_uv(x, y, 24.0, 24.0, rect, u32::MAX);
                         } else {
                             hud_layout::paint(batch, atlas, &draws[1..2]);
-                            if let Some(mut rect) = atlas.sprites.get("gui/sprites/hud/hotbar_selection").copied() {
+                            if let Some(mut rect) = atlas
+                                .sprites
+                                .get("gui/sprites/hud/hotbar_selection")
+                                .copied()
+                            {
                                 let top = rect.v0;
                                 rect.v0 = top + (rect.v1 - top) / 23.0;
                                 rect.v1 = top;

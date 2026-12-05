@@ -10,7 +10,7 @@ def main():
     out = Path(sys.argv[1]).resolve()
     source = sdk.ROOT / "native-mods" / "raised"
     files = {}
-    for name in ("Cargo.toml", "horizon-mod.toml"):
+    for name in ("Cargo.toml", "horizon-mod.toml", "README.md"):
         files[name] = (source / name).read_bytes()
     for directory in ("src", "assets", "data"):
         for path in sorted((source / directory).rglob("*")):

@@ -349,6 +349,29 @@ jobs:
           path: xcode-build.log
           retention-days: 7
           if-no-files-found: ignore
+      - name: Verify Raised is inside the unsigned IPA
+        if: ${{ github.ref_name == 'raised-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import zipfile
+          from pathlib import PurePosixPath
+          prefix = PurePosixPath('Payload/HorizonPE.app')
+          with zipfile.ZipFile('HorizonPE-iOS-unsigned.ipa') as ipa:
+              names = set(ipa.namelist())
+              required = [
+                  prefix / 'catalog-mods.json',
+                  prefix / 'horizon-native-mods/raised/horizon-mod.toml',
+                  prefix / 'horizon-native-mods/raised/Cargo.toml',
+                  prefix / 'horizon-native-mods/raised/src/lib.rs',
+              ]
+              missing = [str(p) for p in required if str(p) not in names]
+              if missing:
+                  raise SystemExit(f'Raised package files missing: {missing}')
+              catalog = json.loads(ipa.read(str(required[0])))
+              if not any(m['id'] == 'raised' and m['version'] == '0.1.0' for m in catalog['mods']):
+                  raise SystemExit('Raised 0.1.0 missing from IPA catalog')
+          PY
       - name: Check the distributable carries no Mojang files
         run: |
           python3 - <<'PY'

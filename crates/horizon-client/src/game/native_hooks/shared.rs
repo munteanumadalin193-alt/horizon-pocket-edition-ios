@@ -2147,8 +2147,16 @@ impl Game<'_> {
                 for (_, blend) in &mut batch.blends[first_blend..] {
                     use horizon_client::hud::Blend;
                     if let Blend::Depth(rect) | Blend::DepthGlint(rect) = blend {
-                        rect[0] = (rect[0] as f32 + dx * batch.scale).round().max(0.0) as u32;
-                        rect[1] = (rect[1] as f32 + dy * batch.scale).round().max(0.0) as u32;
+                        // Clip both ends, preserving the translated right/bottom edges.
+                        // The renderer clips the remaining extent to the framebuffer.
+                        for (axis, delta) in [dx, dy].into_iter().enumerate() {
+                            let start = rect[axis] as f32 + delta * batch.scale;
+                            let end = start + rect[axis + 2] as f32;
+                            let start = start.round().max(0.0) as u32;
+                            let end = end.round().max(0.0) as u32;
+                            rect[axis] = start;
+                            rect[axis + 2] = end.saturating_sub(start);
+                        }
                     }
                 }
             }
