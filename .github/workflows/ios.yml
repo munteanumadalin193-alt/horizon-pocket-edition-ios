@@ -502,6 +502,11 @@ jobs:
         run: python3 tools/ios_inventory_sorter.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       - name: Build the game for the Simulator
         run: cargo build --release --keep-going --target "$IOS_TARGET" -p horizon-ios-game
+      - name: Install XcodeGen before booting the Simulator
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
       # It starts while the app is bundled, a head start on its own start (which took 2 to 12
       # minutes before it took the app). Not before the build: on GitHub's Macs (3 cores, 7 GB) a
       # Simulator started then slowed the build from 26-38 minutes to 49 (run 46580393974).
@@ -513,7 +518,6 @@ jobs:
           # The menu art and shader pack the app carries (no game tables: the game starts on
           # its installer, as on a phone before the game files are fetched).
           python3 tools/ios_prepare.py --art-only
-          command -v xcodegen >/dev/null || brew install xcodegen
           ( cd packaging/ios && xcodegen generate )
           HORIZON_GAME_PREBUILT=1 xcodebuild -project packaging/ios/HorizonPE.xcodeproj \
             -target HorizonPE -configuration Release -sdk iphonesimulator -arch arm64 \
