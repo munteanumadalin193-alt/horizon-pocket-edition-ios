@@ -4,6 +4,7 @@
 //! OptionsList screens and drawn with the shared widgets.
 mod draw;
 mod pack_drop;
+mod pocket_mods;
 
 use std::time::Instant;
 
@@ -2579,6 +2580,7 @@ pub struct OptionsUi {
     pub mods_note: Option<String>,
     /// The Mods screen (`Page::Mods`), made when the page opens.
     pub mods_screen: Option<crate::mods_screen::ModsScreen>,
+    pocket_mods: pocket_mods::Menu,
     /// Horizon's `packBrowser` extra: the pack screen's Add button.
     pub pack_browser: bool,
     /// Packs: the packs found and the selection the screen opens with.
@@ -2788,6 +2790,7 @@ impl Default for OptionsUi {
             mod_project: String::new(),
             mods_note: None,
             mods_screen: None,
+            pocket_mods: Default::default(),
             pack_browser: false,
             pack_infos: Vec::new(),
             pack_selection: Vec::new(),
@@ -2936,16 +2939,18 @@ fn native_game_page_rows(s: &Settings) -> Vec<Row> {
         rows.push(Row::Title("Installed mods".into()));
         rows.push(Row::Body("Tap a mod to turn it on or off.".into(), false));
     }
-    rows.push(Row::Buttons(
-        button(
-            0.0,
-            0.0,
-            310.0,
-            tr("starling.mods.details"),
-            Act::Push(Page::Mods),
-        ),
-        None,
-    ));
+    if !cfg!(target_os = "ios") {
+        rows.push(Row::Buttons(
+            button(
+                0.0,
+                0.0,
+                310.0,
+                tr("starling.mods.details"),
+                Act::Push(Page::Mods),
+            ),
+            None,
+        ));
+    }
     let mods = s.mods.installed.iter().enumerate().map(|(i, installed)| {
         let on = s.mods.is_on(i);
         let not_built = installed.problem.as_deref() == Some(crate::mod_list::NOT_BUILT);
@@ -2966,7 +2971,9 @@ fn native_game_page_rows(s: &Settings) -> Vec<Row> {
         } else if installed.dev {
             label = label.append(tr("horizon.mods.dev"));
         }
-        let dead = installed.dev || installed.id.is_empty();
+        let dead = installed.dev
+            || installed.id.is_empty()
+            || (cfg!(target_os = "ios") && installed.id == mod_menu::ID);
         // Beside it: a warning, as Java's, for a native mod chosen and not in this game (nothing
         // to press: Compile is the page's), Settings for one in it that has settings.
         let side = if compiled_here {
@@ -3454,6 +3461,9 @@ impl OptionsUi {
     /// Whether a text field shown now has the focus: the language and settings searches, the
     /// pack search, or Skin Customization's name.
     pub fn text_focused(&self) -> bool {
+        if self.pocket_mods() {
+            return self.pocket_mods.search.focused;
+        }
         match self.page() {
             Page::Language => self.language_search.focused,
             Page::Packs => self
@@ -3471,6 +3481,7 @@ impl OptionsUi {
             e.focused && x >= e.x && x < e.x + e.width && y >= e.y && y < e.y + e.height
         };
         match self.page() {
+            Page::Mods if self.pocket_mods() => on(&self.pocket_mods.search),
             Page::Language => on(&self.language_search),
             Page::Packs => self.pack_screen.as_ref().is_some_and(|p| p.search_at(x, y)),
             Page::Skin => self.profile_name.is_none() && on(&self.skin.name),
@@ -3966,6 +3977,9 @@ impl OptionsUi {
     /// `EditBox` that `canConsumeInput`): the language list's, the settings
     /// search, or the pack screen's.
     pub fn typing(&self) -> bool {
+        if self.pocket_mods() {
+            return self.resource_error.is_none() && self.pocket_mods.search.focused;
+        }
         self.resource_error.is_none()
             && match self.page() {
                 Page::Language => true,
@@ -4065,9 +4079,9 @@ impl OptionsUi {
     }
     /// Open a page whose Done/Escape returns directly to the calling screen.
     pub fn open_at(&mut self, in_world: bool, page: Page) {
-        // Starling: the Mods buttons open its Mods page (the switches and Compile: a phone has no
-        // launcher to choose the mods); upstream's Mods screen is that page's Details.
-        let page = if page == Page::Mods {
+        // Starling opens its native build manager. Horizon PE opens Mod Menu and
+        // offers the build manager through its Manage Mods button.
+        let page = if page == Page::Mods && !cfg!(target_os = "ios") {
             Page::NativeGame
         } else {
             page
@@ -4108,6 +4122,7 @@ impl OptionsUi {
             self.pack_screen = None;
         }
         if page == Page::Mods {
+            self.pocket_mods = Default::default();
             self.mods_screen = None;
         }
         if let Some(shell) = self.shell_mut() {
@@ -5534,6 +5549,13 @@ impl OptionsUi {
             });
             return self.shell_events(s, outputs);
         }
+        if self.pocket_mods() {
+            return if right {
+                Vec::new()
+            } else {
+                self.pocket_mods_click(s, atlas, (x, y), size, drag)
+            };
+        }
         if self.page() == Page::Mods {
             let mut events = Vec::new();
             if drag {
@@ -6256,6 +6278,10 @@ impl OptionsUi {
             self.studio.wheel(amount);
             return;
         }
+        if self.pocket_mods() {
+            self.pocket_mods.scroll(s, size, cursor, amount);
+            return;
+        }
         if self.page() == Page::Mods {
             if let Some(p) = &mut self.mods_screen {
                 p.scroll(cursor.0 as f64, cursor.1 as f64, amount as f64);
@@ -6276,6 +6302,10 @@ impl OptionsUi {
     pub fn list_button_at(&mut self, s: &Settings, size: (f32, f32), cursor: (f32, f32)) -> bool {
         if self.resource_error.is_some() || self.painting() {
             return false;
+        }
+        if self.pocket_mods() {
+            // TouchPointer defers presses until it distinguishes tapping from scrolling.
+            return true;
         }
         // Upstream's settings shell lays these pages' rows out.
         if let Some(shell) = self.shell_mut() {
@@ -6501,7 +6531,10 @@ impl OptionsUi {
                     events.push(Event::Language(code));
                 }
             }
-            Page::Mods => self.mods_screen = None,
+            Page::Mods => {
+                self.mods_screen = None;
+                self.pocket_mods = Default::default();
+            }
             // Browse mods may have installed some: the list is made again.
             Page::ModBrowser => self.mods_screen = None,
             Page::Packs => {
@@ -6622,6 +6655,10 @@ impl OptionsUi {
             p.type_text(&crate::screen_draw::Measure(&atlas.font), text);
             return;
         }
+        if self.pocket_mods() {
+            self.pocket_mods.type_text(text);
+            return;
+        }
         if self.page() == Page::Mods
             && let Some(p) = &mut self.mods_screen
         {
@@ -6667,6 +6704,9 @@ impl OptionsUi {
         {
             let m = crate::screen_draw::Measure(&atlas.font);
             return p.shortcut(&m, shortcut, clipboard);
+        }
+        if self.pocket_mods() {
+            return self.pocket_mods.shortcut(shortcut, clipboard);
         }
         if self.page() == Page::Mods
             && let Some(p) = &mut self.mods_screen
@@ -6837,6 +6877,9 @@ impl OptionsUi {
                 }
                 _ => {}
             }
+        }
+        if self.pocket_mods() {
+            return self.pocket_mods_key(s, key, text, shift);
         }
         if self.page() == Page::Mods
             && let Some(p) = &mut self.mods_screen

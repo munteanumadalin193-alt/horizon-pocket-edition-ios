@@ -1,0 +1,15 @@
+id = "mod_menu"
+name = "Mod Menu"
+version = "0.3.5"
+description = "Search, filter, and inspect the mods installed in Horizon Pocket Edition."
+authors = ["tariksabanuz"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "918e42fe35a0aaef2a83bab47368627e2dd4e12c"
+# Required revision metadata in Horizon's native package format.
+mixins = "5a64af938ec86b00d53d16a408aabc0038fb3e57"

@@ -231,6 +231,11 @@ jobs:
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
             | tee "$RUNNER_TEMP/catalog-mods.json"
+      - name: Stage Mod Menu
+        if: ${{ github.ref_name == 'mod-menu-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: |
+          python3 -m py_compile tools/ios_mod_menu.py
+          python3 tools/ios_mod_menu.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
@@ -346,6 +351,9 @@ jobs:
           path: xcode-build.log
           retention-days: 7
           if-no-files-found: ignore
+      - name: Verify Mod Menu in the unsigned IPA
+        if: ${{ github.ref_name == 'mod-menu-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: python3 tools/ios_mod_menu.py "$RUNNER_TEMP/catalog" --check-ipa HorizonPE-iOS-unsigned.ipa
       - name: Check the distributable carries no Mojang files
         run: |
           python3 - <<'PY'
@@ -461,6 +469,11 @@ jobs:
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
             | tee "$RUNNER_TEMP/catalog-mods.json"
+      - name: Stage Mod Menu
+        if: ${{ github.ref_name == 'mod-menu-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: |
+          python3 -m py_compile tools/ios_mod_menu.py
+          python3 tools/ios_mod_menu.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       - name: Build the game for the Simulator
         run: cargo build --release --keep-going --target "$IOS_TARGET" -p horizon-ios-game
       # It starts while the app is bundled, a head start on its own start (which took 2 to 12
@@ -492,5 +505,5 @@ jobs:
           fi
       - name: Start it in the Simulator
         env:
-          CATALOG_MODS: ${{ inputs.catalog_mods }}
+          CATALOG_MODS: ${{ github.ref_name == 'mod-menu-mod' && !inputs.mods && !inputs.catalog_mods && 'mod_menu@0.3.5' || inputs.catalog_mods }}
         run: bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "$CATALOG_MODS"

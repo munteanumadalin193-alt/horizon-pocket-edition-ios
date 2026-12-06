@@ -16,6 +16,7 @@ horizon-game-discovery = { path = "../horizon-game-discovery" }
 path = "../horizon-client/src/client_lib.rs"
 
 [dependencies]
+mod_menu = { path = "../../native-mods/mod_menu" }
 # The design system's palette and type scale (android_control_theme.rs).
 horizon-theme = { path = "../horizon-theme" }
 horizon-guest-stack = { path = "../horizon-guest-stack" }

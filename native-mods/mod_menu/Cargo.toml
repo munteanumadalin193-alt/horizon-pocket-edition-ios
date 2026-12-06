@@ -1,0 +1,12 @@
+[package]
+name = "mod_menu"
+version = "0.3.5"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../crates/horizon-mod-api" }
+
+[lints]
+workspace = true

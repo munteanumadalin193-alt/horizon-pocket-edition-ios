@@ -624,3 +624,9 @@ Copyright (c) 2026 Ludovic Marie and the Horizon contributors.
   load (`loading_frame_due` in `game/runtime/loading_screen.rs`), from its commit f5cf0231bc.
 - Shadow maps of at most 4096 on Android (`shadow_side_limit` in `gfx/pack_shadow.rs`), from
   `max_shadow` in its `gfx/pack_shadow.rs` and `gfx/native_shadow.rs`.
+
+## Mod Menu for Horizon (MIT)
+
+Horizon Pocket Edition adapts the layout, rendering, and procedural sprites from
+[ModMenuHorizon](https://github.com/tariksabanuz/ModMenuHorizon/tree/dd468b1e07e003d7f626f44dc64278957f958e60).
+Its original package icon and MIT license are included in `native-mods/mod_menu/`.
