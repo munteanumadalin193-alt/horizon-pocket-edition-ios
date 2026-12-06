@@ -824,6 +824,17 @@ impl Title {
             } else {
                 rgba(160, 160, 160, 255)
             };
+            if cfg!(target_os = "ios") && matches!(self.mode, Mode::Main) && b.id == 9 {
+                let bar = if hover {
+                    u32::MAX
+                } else {
+                    rgba(224, 224, 224, 255)
+                };
+                for (x, y, w, h) in mod_menu::BARS {
+                    batch.fill(atlas, b.x + x, b.y + y, w, h, bar);
+                }
+                continue;
+            }
             if let Some((icon, size)) = b.icon {
                 // CenteredIcon divides the button and sprite sizes separately:
                 // a 15px icon in a 20px button starts at 10 - 7 = 3, not 2.

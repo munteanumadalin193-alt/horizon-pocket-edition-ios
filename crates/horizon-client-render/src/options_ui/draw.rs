@@ -186,6 +186,12 @@ impl OptionsUi {
                 self.studio.draw_contents(batch, atlas, cursor, rect);
                 FrameDraw::Complete
             }
+            FrameDraw::Mods if self.pocket_mods() => {
+                self.size = (batch.width, batch.height);
+                self.pocket_mods
+                    .draw(s, batch, atlas, cursor, self.in_world);
+                FrameDraw::Complete
+            }
             kind @ (FrameDraw::Mods | FrameDraw::Packs) => {
                 let size = (batch.width, batch.height);
                 let blink = self.pack_focus.elapsed().as_millis() as u64;

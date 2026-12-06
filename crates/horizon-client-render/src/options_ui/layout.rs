@@ -172,7 +172,14 @@ impl OptionsUi {
                     // Credits & Attribution (WinScreen's credits) follows them.
                     ("horizon.pages.open.horizon_settings", Some(Page::Horizon)),
                     // Starling's Mods page (`open_at`).
-                    ("horizon.pages.open.mods", Some(Page::NativeGame)),
+                    (
+                        "horizon.pages.open.mods",
+                        Some(if cfg!(target_os = "ios") {
+                            Page::Mods
+                        } else {
+                            Page::NativeGame
+                        }),
+                    ),
                     ("options.credits_and_attribution", Some(Page::Credits)),
                 ];
                 // horizon-extras: without it, vanilla's last row instead of Horizon Settings and

@@ -2013,6 +2013,7 @@ dependencies = [
  "log",
  "miniz_oxide 0.8.9",
  "mio",
+ "mod_menu",
  "naga",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -2080,6 +2081,7 @@ dependencies = [
  "log",
  "lz4_flex",
  "miniz_oxide 0.8.9",
+ "mod_menu",
  "naga",
  "png",
  "pollster",
@@ -3671,6 +3673,13 @@ dependencies = [
  "log",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "mod_menu"
+version = "0.3.5"
+dependencies = [
+ "horizon-mod-api",
 ]
 
 [[package]]

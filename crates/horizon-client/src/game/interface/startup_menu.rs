@@ -176,6 +176,14 @@ impl StartupMenu {
         game.narration = std::mem::take(&mut self.narration);
         // Preserve an existing resource-error screen opened by start_game.
         if self.options_open {
+            // Startup and Game track native keyboard visibility independently.
+            if cfg!(target_os = "ios")
+                && self.options.page() == Page::Mods
+                && self.options.typing()
+                && let Some(window) = &game.window
+            {
+                window.set_ime_allowed(false);
+            }
             let resource_error = game.ui.options.resource_error.take();
             game.ui.options = std::mem::take(&mut self.options);
             game.ui.options.resource_error =
@@ -952,7 +960,7 @@ impl Loading {
                     self.settings.shader_packs =
                         horizon_client::shader_pack_list::scan(&Game::shader_packs_dir());
                 }
-                // Before the game starts the mods are listed as it starts (`start_mods`).
+                Event::ListMods if cfg!(target_os = "ios") => self.refresh_menu_mods(),
                 Event::ListMods => {}
                 Event::ShaderPack => self.save_menu_settings(),
                 Event::OpenCustomButtons => {
@@ -1144,6 +1152,14 @@ impl Loading {
         }
     }
 
+    fn refresh_menu_mods(&mut self) {
+        let native = self
+            .options
+            .as_ref()
+            .map(|options| options.mods.native.as_ref());
+        list_menu_mods(&mut self.settings.mods, native);
+    }
+
     fn menu_action(&mut self, event_loop: &dyn EventLoopCtl, action: Action) {
         match action {
             Action::Quit => event_loop.exit(),
@@ -1158,7 +1174,7 @@ impl Loading {
             Action::Sounds => self.open_menu_options(Page::Sound),
             Action::Credits => self.open_menu_options(Page::Credits),
             Action::Mods => {
-                list_menu_mods(&mut self.settings.mods);
+                self.refresh_menu_mods();
                 self.open_menu_options(Page::Mods);
             }
             Action::OpenUri(uri) => super::packs::open_uri(&uri),
@@ -1402,6 +1418,15 @@ impl Loading {
         event_loop: &dyn EventLoopCtl,
         event: WindowEvent,
     ) -> Result<()> {
+        let mod_search_before = self.menu_mod_search();
+        let tap = matches!(
+            &event,
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            }
+        );
         if let WindowEvent::KeyboardInput { event, .. } = &event
             && let PhysicalKey::Code(key) = event.physical_key
         {
@@ -1505,6 +1530,11 @@ impl Loading {
                 }
             }
             _ if self.gui.is_none() || self.menu.pending.is_some() => {}
+            WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.menu_mod_search() => {
+                if let Some(gui) = &self.gui {
+                    self.menu.options.type_text(&gui.atlas, &text);
+                }
+            }
             WindowEvent::KeyboardInput { event, .. } if self.menu.win.is_some() => {
                 // Android's back key, as Escape.
                 if event.logical_key
@@ -1667,15 +1697,21 @@ impl Loading {
                             .options
                             .shortcut(atlas, s, &mut self.menu.clipboard)
                     });
-                    if !handled && let PhysicalKey::Code(key) = event.physical_key {
-                        self.menu.options.modifiers = glfw_modifiers(self.menu.modifiers);
-                        let events = self.menu.options.key(
-                            &mut self.settings,
-                            atlas,
-                            key,
-                            event.text.as_deref(),
-                        );
-                        self.menu_option_events(events);
+                    if !handled {
+                        if let PhysicalKey::Code(key) = event.physical_key {
+                            self.menu.options.modifiers = glfw_modifiers(self.menu.modifiers);
+                            let events = self.menu.options.key(
+                                &mut self.settings,
+                                atlas,
+                                key,
+                                event.text.as_deref(),
+                            );
+                            self.menu_option_events(events);
+                        } else if self.menu_mod_search()
+                            && let Some(text) = event.text.as_deref()
+                        {
+                            self.menu.options.type_text(atlas, text);
+                        }
                     }
                 } else {
                     let batch = HudBatch::new(self.menu_size(), self.settings.gui_scale_inputs());
@@ -1685,7 +1721,20 @@ impl Loading {
             }
             _ => {}
         }
+        let mod_search = self.menu_mod_search();
+        if (mod_search_before != mod_search || (tap && mod_search))
+            && let Some(window) = &self.window
+        {
+            window.set_ime_allowed(mod_search);
+        }
         Ok(())
+    }
+
+    fn menu_mod_search(&self) -> bool {
+        cfg!(target_os = "ios")
+            && self.menu.options_open
+            && self.menu.options.page() == Page::Mods
+            && self.menu.options.typing()
     }
 
     pub(super) fn draw_menu(&mut self, batch: &mut HudBatch) {
@@ -1841,7 +1890,10 @@ impl Loading {
 
 /// The Mods screen before a game exists lists the installed packages as `Game::start_mods`
 /// does, without what loading finds out (refusals, the native mods built in).
-fn list_menu_mods(mods: &mut horizon_client::mod_list::ModList) {
+fn list_menu_mods(
+    mods: &mut horizon_client::mod_list::ModList,
+    native: Option<&horizon_mod_package::runtime::Runtime>,
+) {
     use horizon_client::mod_list::{DIR, Installed, ModInfo};
     mods.installed.clear();
     mods.info.clear();
@@ -1860,6 +1912,23 @@ fn list_menu_mods(mods: &mut horizon_client::mod_list::ModList) {
             dev: false,
             native: None,
         });
+    }
+    if cfg!(target_os = "ios")
+        && let Some(native) = native
+    {
+        for package in native.packages() {
+            let m = &package.manifest;
+            mods.installed.retain(|row| row.id != m.id);
+            mods.info.insert(m.id.clone(), ModInfo::of(m, None));
+            mods.installed.push(Installed {
+                id: m.id.clone(),
+                title: format!("{} {}", m.name, m.version),
+                description: m.description.clone(),
+                problem: None,
+                dev: false,
+                native: Some(Default::default()),
+            });
+        }
     }
 }
 

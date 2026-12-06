@@ -234,6 +234,7 @@ const LAUNCHER: &str = "starling.launcher.button";
 /// The pause menu's first id for the pages crates registered there: id `ADDED_PAGES + i` opens
 /// registered page `i`.
 const ADDED_PAGES: u8 = 40;
+const MODS_PAGE: u8 = 32;
 fn pause_icons(
     w: f32,
     h: f32,
@@ -525,6 +526,9 @@ impl Game<'_> {
                 crate::ha_launcher::back_to_launcher();
                 self.begin_closing_save(true)?;
             }
+            MODS_PAGE if cfg!(target_os = "ios") => {
+                self.open_options_at(false, horizon_client::options_ui::Page::Mods);
+            }
             id @ ADDED_PAGES.. => {
                 let page = usize::from(id - ADDED_PAGES);
                 self.open_options_at(false, horizon_client::options_ui::Page::Added(page));
@@ -559,6 +563,7 @@ impl Game<'_> {
             .then_some((SPLIT_SETTINGS, 30))
             .into_iter()
             .chain(added)
+            .chain(cfg!(target_os = "ios").then_some(("horizon.pages.mods", MODS_PAGE)))
             .chain(
                 (cfg!(target_os = "android") && !self.options.split_guest)
                     .then_some((LAUNCHER, 31)),

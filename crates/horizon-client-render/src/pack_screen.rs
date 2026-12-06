@@ -193,19 +193,29 @@ pub fn bind_icon_slots(
         let Some(slot) = slots.next() else {
             return;
         };
-        let sprite = format!("horizon/pack-icon{slot}");
-        let Some(rect) = atlas.sprites.get(&sprite) else {
+        let Some(sprite) = write_icon_slot(slot, icon, atlas, patches) else {
             return;
         };
-        patches.push(Patch {
-            x: (rect.u0 * atlas.width as f32).round() as u32,
-            y: (rect.v0 * atlas.height as f32).round() as u32,
-            width: PACK_ICON_SIZE,
-            height: PACK_ICON_SIZE,
-            rgba: icon.to_vec(),
-        });
         *texture = sprite;
     }
+}
+
+pub(crate) fn write_icon_slot(
+    slot: usize,
+    icon: &[u8],
+    atlas: &HudAtlas,
+    patches: &mut Vec<Patch>,
+) -> Option<String> {
+    let sprite = format!("horizon/pack-icon{slot}");
+    let rect = atlas.sprites.get(&sprite)?;
+    patches.push(Patch {
+        x: (rect.u0 * atlas.width as f32).round() as u32,
+        y: (rect.v0 * atlas.height as f32).round() as u32,
+        width: PACK_ICON_SIZE,
+        height: PACK_ICON_SIZE,
+        rgba: icon.to_vec(),
+    });
+    Some(sprite)
 }
 /// `PackSelectionScreen.loadPackIcon`'s texture for a pack with an icon.
 pub fn icon_texture(id: &str) -> String {

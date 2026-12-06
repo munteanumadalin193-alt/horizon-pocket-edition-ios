@@ -2147,6 +2147,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
     /// (always, for Horizon's Join a Friend).
     fn button_tooltip(&self, id: u8) -> Option<&'static str> {
         match (&self.mode, id) {
+            (Mode::Main, 9) if cfg!(target_os = "ios") => Some("horizon.pages.mods"),
             (Mode::Main, 9) => Some("horizon.pages.mods.tooltip"),
             (Mode::Main, 5) => Some("gui.friends.open.tooltip"),
             (Mode::Main, 6) | (Mode::Onboarding(_), onboarding::LANGUAGE) => {
@@ -4180,8 +4181,16 @@ mod classic_tests {
             let buttons = title.buttons(w, h);
             let cx = (w / 2.0).floor();
             let y = (h / 4.0).floor() + 48.0;
-            // Starling: no Mods icon (Options > Mods), the three centred as in 0.8.0.
-            assert!(!buttons.iter().any(|b| b.id == 9));
+            let shift = if cfg!(target_os = "ios") { 12.0 } else { 0.0 };
+            let mods = buttons.iter().find(|b| b.id == 9);
+            assert_eq!(mods.is_some(), cfg!(target_os = "ios"));
+            if let Some(mods) = mods {
+                assert_eq!((mods.x, mods.y, mods.w), (cx + 26.0, y + 72.0, 20.0));
+                assert_eq!(
+                    title.click(mods.x + 10.0, y + 82.0, (w, h)),
+                    (Action::Mods, true)
+                );
+            }
             for (id, x, enabled, icon) in [
                 (5, cx - 34.0, true, "friends/friends"),
                 (6, cx - 10.0, true, "icon/language"),
@@ -4190,10 +4199,10 @@ mod classic_tests {
                 let b = buttons.iter().find(|b| b.id == id).unwrap();
                 assert_eq!(
                     (b.x, b.y, b.w, b.enabled, b.icon),
-                    (x, y + 72.0, 20.0, enabled, Some((icon, 15.0)))
+                    (x - shift, y + 72.0, 20.0, enabled, Some((icon, 15.0)))
                 );
                 assert_eq!(
-                    title.click(x + 10.0, y + 82.0, (w, h)),
+                    title.click(x - shift + 10.0, y + 82.0, (w, h)),
                     match id {
                         6 => (Action::Language, true),
                         7 => (Action::Accessibility, true),
@@ -4213,7 +4222,7 @@ mod classic_tests {
             }
             // The four-pixel gaps around icons must not activate a button.
             assert_eq!(
-                title.click(cx + 12.0, y + 82.0, (w, h)),
+                title.click(cx + 12.0 - shift, y + 82.0, (w, h)),
                 (Action::None, false)
             );
             assert_eq!(

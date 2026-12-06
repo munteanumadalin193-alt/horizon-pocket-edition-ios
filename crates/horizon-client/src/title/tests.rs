@@ -1264,11 +1264,13 @@ fn icon_buttons_show_their_tooltip_while_hovered() {
     // MenuTooltipPositioner puts the text 12 right of the pointer and at
     // 195 + 3 + round(lerp(13 / 20, 17, 5)) = 198 + 9 = 207. Starling's row has
     // three icons, centred (its Mods stay in Options), 12 left of the fork's four.
-    for (id, text, top_left) in [
+    let shift = if cfg!(target_os = "ios") { 12.0 } else { 0.0 };
+    for (id, text, (x, y)) in [
         (5, "Friends", (228.0, 207.0)),
         (6, "Change Language", (252.0, 207.0)),
         (7, "Accessibility Settings", (276.0, 207.0)),
     ] {
+        let top_left = (x - shift, y);
         let mouse = button_middle(&f.title, id);
         let (tooltip, drawn) = draw_hovered(&f.title, &atlas, mouse, &mut frame);
         assert_eq!(tooltip.as_deref(), Some(text), "icon button {id}");

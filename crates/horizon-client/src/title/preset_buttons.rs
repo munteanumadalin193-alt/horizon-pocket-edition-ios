@@ -94,6 +94,22 @@ impl Title {
                     button.icon = Some((icon, 15.0));
                     buttons.push(button);
                 }
+                if cfg!(target_os = "ios") {
+                    for button in buttons
+                        .iter_mut()
+                        .filter(|button| matches!(button.id, 5..=7))
+                    {
+                        button.x -= 12.0;
+                    }
+                    buttons.push(b(
+                        cx + 26.0,
+                        y + 72.0,
+                        20.0,
+                        &lang::get("horizon.pages.mods"),
+                        true,
+                        9,
+                    ));
+                }
                 // Starling's account, where the game signs in itself: in the top left corner,
                 // clear of the logo, so vanilla's buttons stay as they are.
                 if crate::accounts::in_game() {
