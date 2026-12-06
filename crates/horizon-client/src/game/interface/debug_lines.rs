@@ -235,6 +235,68 @@ impl Game<'_> {
         }
     }
 
+    /// BetterF3 reuses vanilla data sources, respecting the reduced-debug restriction.
+    pub(super) fn betterf3_lines(&self, framebuffer: [i32; 2]) -> [Vec<(String, u32)>; 2] {
+        use mod_api::SettingValue;
+        let enabled = |key: &str| matches!(self.betterf3_setting(key), Some(SettingValue::Toggle(true)));
+        let color = |key: &str| match self.betterf3_setting(key) {
+            Some(SettingValue::Color(rgb)) => 0xff00_0000 | rgb,
+            _ => 0xffff_ffff,
+        };
+        let spacing = match self.betterf3_setting("spacing") {
+            Some(SettingValue::Range(v)) => v.clamp(0.0, 3.0) as usize,
+            _ => 1,
+        };
+        let mut columns = [Vec::new(), Vec::new()];
+        let reduced = self.reduced_debug_info();
+        let mut module = |id: &str, title: &str, values: Vec<String>| {
+            if !enabled(id) || !values.iter().any(|line| !line.is_empty()) { return; }
+            let column = &mut columns[usize::from(enabled(&format!("{id}_right")))];
+            if !column.is_empty() {
+                column.extend((0..spacing).map(|_| (String::new(), 0)));
+            }
+            column.push((title.to_owned(), color(&format!("{id}_color"))));
+            column.extend(values.into_iter().filter(|s| !s.is_empty()).map(|s| (s, color("value_color"))));
+        };
+        let collect = |d: Displayer| {
+            let (mut left, right) = d.columns(&[]);
+            left.extend(right);
+            left
+        };
+        let mut d = Displayer::default();
+        self.debug_fps_line(&mut d);
+        module("fps", "FPS", collect(d));
+        if !reduced && let Some(p) = self.player.as_ref() {
+            let pos = overlay::position([p.position.x, p.position.y, p.position.z], self.yaw, self.pitch, self.dim.id(), self.streaming.forced.len());
+            module("coordinates", "Coordinates", vec![pos[0].clone(), pos[1].clone(), pos[4].clone()]);
+            module("facing", "Facing", vec![pos[3].clone()]);
+            let mut d = Displayer::default();
+            self.debug_biome_line(&mut d);
+            module("biome", "Biome", collect(d));
+            if let Some(feet) = self.debug_feet() {
+                let light = self.world.light(feet[0], feet[1], feet[2]);
+                module("lighting", "Lighting", vec![overlay::light_line(light >> 4, light & 15)]);
+            }
+            let mut d = Displayer::default();
+            self.debug_chunk_render_line(&mut d);
+            self.debug_chunk_source_lines(&mut d, None);
+            let mut chunks = vec![pos[2].clone(), pos[5].clone()];
+            chunks.extend(collect(d));
+            module("chunks", "Chunks", chunks);
+            module("target_block", "Target Block", self.debug_looking_at_block(true));
+            module("target_entity", "Target Entity", self.crosshair_entity_type().into_iter().collect());
+        }
+        if enabled("memory") && let Some(values) = self.memory_meter.borrow_mut().lines() {
+            module("memory", "Memory", values.into_iter().collect());
+        }
+        if enabled("system") {
+            let mut d = Displayer::default();
+            self.debug_system_lines(&mut d, framebuffer);
+            module("system", "System Specs", collect(d));
+        }
+        columns
+    }
+
     /// The camera's feet (`Entity.blockPosition`).
     fn debug_feet(&self) -> Option<[i32; 3]> {
         let p = self.player.as_ref()?;
