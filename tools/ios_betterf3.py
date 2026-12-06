@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import ios_native_sdk as sdk
+import ios_mod_menu as menu
 
 def main():
     if len(sys.argv) != 2:
@@ -27,17 +28,21 @@ def main():
         path = target / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
+    menu_registry = menu.stage(out)
+    menu_files = {path.relative_to(out / "horizon-native-mods" / menu.MOD_ID).as_posix(): path.read_bytes()
+                  for path in (out / "horizon-native-mods" / menu.MOD_ID).rglob("*") if path.is_file()}
+    menu_plan = sdk.plan(menu_files)
     sdk.unpack(sdk.ROOT / sdk.MODS_DIR, mod_id, files, p)
     sdk.workspace_member()
     manifest = sdk.GAME / "Cargo.toml"
     text = manifest.read_text(encoding="utf-8")
     head = "[target.'cfg(target_os = \"ios\")'.dependencies]\n"
-    if text.count(head) != 1 or sdk.MARK in text:
+    if text.count(head) != 1 or text.count(sdk.MARK) != 1:
         raise RuntimeError("unexpected iOS manifest; stage only once")
     line = f'hmod-{mod_id} = {{ path = "../../{sdk.MODS_DIR}/{mod_id}" }}\n'
-    manifest.write_text(text.replace(head, head + sdk.MARK + "\n" + line, 1), encoding="utf-8")
-    sdk.BUILT.write_text(sdk.built_mods([p]), encoding="utf-8")
-    print(json.dumps({"mods": [{"id": mod_id, "version": p["version"]}]}))
+    manifest.write_text(text.replace(head, head + line, 1), encoding="utf-8")
+    sdk.BUILT.write_text(sdk.built_mods([menu_plan, p]), encoding="utf-8")
+    print(json.dumps({"mods": menu_registry["mods"] + [{"id": mod_id, "version": p["version"]}]}))
 
 if __name__ == "__main__":
     main()
