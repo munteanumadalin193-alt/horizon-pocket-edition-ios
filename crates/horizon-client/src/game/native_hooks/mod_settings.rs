@@ -17,6 +17,14 @@ impl Game<'_> {
         let mod_id = mod_api::content::crash::current_native_mod()?;
         read_typed(&self.native_data_dir(mod_id), mod_id, key)
     }
+    /// Branch-local BetterF3 bridge; only registered settings of an enabled owner.
+    pub(in crate::game) fn betterf3_setting(&self, key: &str) -> Option<mod_api::SettingValue> {
+        if !self.options.mods.code_owner_enabled("betterf3") {
+            return None;
+        }
+        read_typed(&self.native_data_dir("betterf3"), "betterf3", key)
+    }
+
     /// The calling mod's toggle `key`: the player's choice, else its default.
     pub(in crate::game) fn setting_bool(&self, key: &str) -> Option<bool> {
         match self.own_setting(key)? {
