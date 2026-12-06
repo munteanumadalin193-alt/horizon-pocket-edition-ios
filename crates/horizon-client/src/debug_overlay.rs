@@ -379,6 +379,27 @@ pub fn draw(font: &Font, columns: [&[String]; 2], scale: f32, width: i32) -> Vec
     out
 }
 
+/// Paint a module HUD without changing vanilla's drawing path.
+pub fn draw_betterf3(font: &Font, columns: &[Vec<(String, u32)>; 2], scale: f32, width: i32, height: i32, progress: f32, background: u32, shadow: bool) -> Vec<GuiDraw> {
+    let mut out = vec![GuiDraw::Push(vec![PoseOp::Scale(scale, scale)])];
+    for (index, lines) in columns.iter().enumerate() {
+        let max_width = lines.iter().map(|(line, _)| font.width(line) as i32).max().unwrap_or(0);
+        let shift = ((max_width + 4) as f32 * (1.0 - progress)).round() as i32;
+        for (row, (line, color)) in lines.iter().enumerate() {
+            let top = 2 + row as i32 * LINE_HEIGHT;
+            if line.is_empty() || top + LINE_HEIGHT > height { continue; }
+            let w = font.width(line) as i32;
+            let left = if index == 0 { 2 - shift } else { width - 2 - w + shift };
+            if background >> 24 != 0 {
+                out.push(fill(left - 1, top - 1, left + w + 1, top + LINE_HEIGHT - 1, background));
+            }
+            out.push(GuiDraw::Text { text: if line.contains('§') { Text::legacy(line) } else { Text::literal(line.clone()) }, x: left, y: top, color: *color, shadow });
+        }
+    }
+    out.push(GuiDraw::Pop);
+    out
+}
+
 /// `ChatFormatting.UNDERLINE`, `GREEN` and `RED` as legacy codes.
 pub const UNDERLINE: &str = "§n";
 pub const GREEN: &str = "§a";
