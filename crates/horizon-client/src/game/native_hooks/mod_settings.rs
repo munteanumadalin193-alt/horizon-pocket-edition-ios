@@ -47,6 +47,16 @@ impl Game<'_> {
     }
 }
 
+impl Game<'_> {
+    pub(in crate::game) fn inventory_sorter_setting(
+        &self,
+        key: &str,
+    ) -> Option<mod_api::SettingValue> {
+        let owner = "inventory_sorter";
+        read_typed(&self.native_data_dir(owner), owner, key)
+    }
+}
+
 // All raw file access goes through the registered owner/key boundary.
 pub(super) fn read_raw(dir: &Path, owner: &str, key: &str) -> Option<String> {
     mod_api::__private::setting(owner, key)?;

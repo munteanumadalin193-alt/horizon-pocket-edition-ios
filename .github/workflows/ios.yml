@@ -231,6 +231,9 @@ jobs:
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
             | tee "$RUNNER_TEMP/catalog-mods.json"
+      - name: Stage branch-local Inventory Sorter
+        if: ${{ github.ref_name == 'inventory-sorter-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: python3 tools/ios_inventory_sorter.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
@@ -346,6 +349,31 @@ jobs:
           path: xcode-build.log
           retention-days: 7
           if-no-files-found: ignore
+      - name: Verify Inventory Sorter is inside the unsigned IPA
+        if: ${{ github.ref_name == 'inventory-sorter-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import zipfile
+          from pathlib import PurePosixPath
+          prefix = PurePosixPath('Payload/HorizonPE.app')
+          with zipfile.ZipFile('HorizonPE-iOS-unsigned.ipa') as ipa:
+              names = set(ipa.namelist())
+              required = [
+                  prefix / 'catalog-mods.json',
+                  prefix / 'horizon-native-mods/inventory_sorter/horizon-mod.toml',
+                  prefix / 'horizon-native-mods/inventory_sorter/Cargo.toml',
+                  prefix / 'horizon-native-mods/inventory_sorter/src/lib.rs',
+              ]
+              icons = prefix / 'horizon-native-mods/inventory_sorter/assets/inventory_sorter/textures/gui/sprites'
+              required.extend(icons / f'{icon}.png' for icon in ('sort_chest', 'sort_inventory', 'quick_stack', 'restock'))
+              missing = [str(p) for p in required if str(p) not in names]
+              if missing:
+                  raise SystemExit(f'Inventory Sorter package files missing: {missing}')
+              catalog = json.loads(ipa.read(str(required[0])))
+              if not any(m['id'] == 'inventory_sorter' and m['version'] == '0.1.0' for m in catalog['mods']):
+                  raise SystemExit('Inventory Sorter 0.1.0 missing from IPA catalog')
+          PY
       - name: Check the distributable carries no Mojang files
         run: |
           python3 - <<'PY'
@@ -402,6 +430,14 @@ jobs:
         with:
           shared-key: ios-lint-${{ env.IOS_TARGET }}
           cache-on-failure: true
+      - name: Stage branch-local Inventory Sorter
+        if: ${{ github.ref_name == 'inventory-sorter-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: python3 tools/ios_inventory_sorter.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
+      - name: Check and test Inventory Sorter
+        if: ${{ github.ref_name == 'inventory-sorter-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: |
+          cargo check --target "$IOS_TARGET" -p inventory_sorter
+          cargo test -p inventory_sorter --lib
       - name: Lint the game for iOS
         run: |
           cargo clippy --keep-going --target "$IOS_TARGET" -p horizon-ios-game \
@@ -461,6 +497,9 @@ jobs:
             || cp packaging/ios/registry/index.json "$RUNNER_TEMP/catalog-index.json"
           python3 tools/ios_native_sdk.py add "$RUNNER_TEMP/catalog-index.json" "$RUNNER_TEMP/catalog" ${CATALOG_MODS//,/ } \
             | tee "$RUNNER_TEMP/catalog-mods.json"
+      - name: Stage branch-local Inventory Sorter
+        if: ${{ github.ref_name == 'inventory-sorter-mod' && !inputs.mods && !inputs.catalog_mods }}
+        run: python3 tools/ios_inventory_sorter.py "$RUNNER_TEMP/catalog" > "$RUNNER_TEMP/catalog-mods.json"
       - name: Build the game for the Simulator
         run: cargo build --release --keep-going --target "$IOS_TARGET" -p horizon-ios-game
       # It starts while the app is bundled, a head start on its own start (which took 2 to 12
@@ -493,4 +532,9 @@ jobs:
       - name: Start it in the Simulator
         env:
           CATALOG_MODS: ${{ inputs.catalog_mods }}
-        run: bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "$CATALOG_MODS"
+        run: |
+          set -euo pipefail
+          if [ -f "$RUNNER_TEMP/catalog-mods.json" ]; then
+            CATALOG_MODS=$(python3 -c 'import json, sys; print(",".join(m["id"] + "@" + m["version"] for m in json.load(open(sys.argv[1]))["mods"]))' "$RUNNER_TEMP/catalog-mods.json")
+          fi
+          bash tools/ci/ios_simulator_smoke.sh build-sim/HorizonPE.app "$CATALOG_MODS"

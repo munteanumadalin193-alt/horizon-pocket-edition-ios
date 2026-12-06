@@ -641,6 +641,19 @@ impl Creative {
             .position(|s| s.same_item_same_components(stack))
             .or_else(|| items.iter().position(|s| s.item == stack.item))
     }
+    /// The first ordinary creative group that contains this item type.
+    pub fn group_of(&self, stack: &ItemStack) -> usize {
+        self.tabs
+            .iter()
+            .position(|tab| {
+                !tab.search
+                    && !tab.inventory
+                    && !tab.hotbar
+                    && tab.items.iter().any(|item| item.item == stack.item)
+            })
+            .unwrap_or(usize::MAX)
+    }
+
     /// The tabs without their stacks: what the screen draws of them each frame.
     pub fn tab_headers(&self) -> Vec<Tab> {
         self.tabs.iter().map(Tab::header).collect()

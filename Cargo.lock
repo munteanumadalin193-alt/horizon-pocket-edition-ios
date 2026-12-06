@@ -1905,6 +1905,7 @@ dependencies = [
  "horizon-threads",
  "horizon-world",
  "image",
+ "inventory_sorter",
  "jni 0.21.1",
  "log",
  "miniz_oxide 0.8.9",
@@ -3143,6 +3144,13 @@ checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
 dependencies = [
  "block-padding",
  "generic-array",
+]
+
+[[package]]
+name = "inventory_sorter"
+version = "0.1.0"
+dependencies = [
+ "horizon-mod-api",
 ]
 
 [[package]]

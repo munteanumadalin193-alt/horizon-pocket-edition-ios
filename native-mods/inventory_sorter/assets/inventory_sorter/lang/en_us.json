@@ -1,0 +1,18 @@
+{
+  "inventory_sorter.enabled": "Inventory Sorter",
+  "inventory_sorter.sort_mode": "Default sort order",
+  "inventory_sorter.category": "Category",
+  "inventory_sorter.name": "Name",
+  "inventory_sorter.count": "Count",
+  "inventory_sorter.sort_chest": "Sort Chest",
+  "inventory_sorter.sort_inventory": "Sort Inventory",
+  "inventory_sorter.quick_stack": "Quick Stack",
+  "inventory_sorter.restock": "Restock",
+  "inventory_sorter.button_size": "Button size",
+  "inventory_sorter.offset_x": "Horizontal offset",
+  "inventory_sorter.offset_y": "Vertical offset",
+  "inventory_sorter.sort_chest.short": "SC",
+  "inventory_sorter.sort_inventory.short": "SI",
+  "inventory_sorter.quick_stack.short": "QS",
+  "inventory_sorter.restock.short": "RS"
+}

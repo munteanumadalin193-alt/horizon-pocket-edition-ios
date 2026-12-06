@@ -116,6 +116,10 @@ impl Game<'_> {
         if self.mod_browser_press(right) {
             return;
         }
+        if self.inventory_sorter_press(right) {
+            self.inv_clicks.skip_release();
+            return;
+        }
         if !right && self.sort_press() {
             return;
         }
