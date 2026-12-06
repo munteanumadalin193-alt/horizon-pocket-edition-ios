@@ -58,7 +58,7 @@ def check_ipa(ipa: Path, package_root: Path) -> None:
             archive.getinfo(f"{prefix}/horizon-native-mods/{MOD_ID}/{name}")
         registry = json.loads(archive.read(f"{prefix}/catalog-mods.json"))
         version = tomllib.loads((source / "horizon-mod.toml").read_text(encoding="utf-8"))["version"]
-        if registry != {"mods": [{"id": MOD_ID, "version": version}]}:
+        if {"id": MOD_ID, "version": version} not in registry["mods"]:
             raise ValueError("Mod Menu is missing from the app's native mod list")
 
 
