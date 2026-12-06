@@ -318,6 +318,18 @@ impl Game<'_> {
     pub(super) fn draw_debug_overlay_under(&self, batch: &mut HudBatch, size: [u32; 2]) {
         let screen_open = self.title.is_some() || self.screen != Screen::Playing;
         let reduced = self.reduced_debug_info();
+        if matches!(self.betterf3_setting("enabled"), Some(mod_api::SettingValue::Toggle(true))) {
+            if let Some(server) = &self.integrated { server.request_debug(None); }
+            if self.ui.hide_gui && !screen_open {
+                self.betterf3_slide.set((0.0, None));
+                self.betterf3_columns.borrow_mut().iter_mut().for_each(Vec::clear);
+                return;
+            }
+            self.draw_betterf3_overlay(batch, size);
+            return;
+        }
+        self.betterf3_slide.set((0.0, None));
+        self.betterf3_columns.borrow_mut().iter_mut().for_each(Vec::clear);
         if !self.debug_entries.any_enabled(self.debug, reduced)
             || (self.ui.hide_gui && !screen_open)
         {
@@ -392,6 +404,48 @@ impl Game<'_> {
             .store(now, layout, &batch.vertices[first_vertex..]);
         area.finish(batch);
     }
+    fn draw_betterf3_overlay(&self, batch: &mut HudBatch, size: [u32; 2]) {
+        use mod_api::SettingValue;
+        let range = |key, default| match self.betterf3_setting(key) {
+            Some(SettingValue::Range(v)) => v,
+            _ => default,
+        };
+        let now = Instant::now();
+        let (old, last) = self.betterf3_slide.get();
+        let duration = range("animation_ms", 200.0);
+        let dt = last.map_or(0.0, |at| now.duration_since(at).as_secs_f32() * 1000.0);
+        let step = if duration <= 0.0 { 1.0 } else { dt / duration as f32 };
+        let progress = if self.debug { (old + step).min(1.0) } else { (old - step).max(0.0) };
+        self.betterf3_slide.set((progress, Some(now)));
+        if progress == 0.0 {
+            self.betterf3_columns.borrow_mut().iter_mut().for_each(Vec::clear);
+            return;
+        }
+        // Never retain unrestricted world data across a reduced-debug transition.
+        if self.debug || self.reduced_debug_info() {
+            *self.betterf3_columns.borrow_mut() = self.betterf3_lines(size.map(|v| v as i32));
+        }
+        let margins = self.hud_safe_insets(batch);
+        let area = super::hud_room::HudArea::begin(batch, margins);
+        let safe_size: [u32; 2] = std::array::from_fn(|i| size[i].saturating_sub(((margins[i] + margins[i + 2]) * batch.scale) as u32));
+        let (scale, [width, height]) = debug_overlay::scale(safe_size.map(|v| v as i32), batch.scale as i32, self.settings.file.int("debugGuiScale"), self.settings.force_unicode, [batch.width as i32, batch.height as i32]);
+        let rgb = match self.betterf3_setting("background_color") { Some(SettingValue::Color(v)) => v, _ => 0x101010 };
+        let background = ((range("opacity", 0.55).clamp(0.0, 1.0) * 255.0).round() as u32) << 24 | rgb;
+        let shadow = matches!(self.betterf3_setting("shadow"), Some(SettingValue::Toggle(true)));
+        let atlas = &self.gui.atlas;
+        let mut draws = debug_overlay::draw_betterf3(&atlas.font, &self.betterf3_columns.borrow(), scale, width, height, progress * progress * (3.0 - 2.0 * progress), background, shadow);
+        if self.debug {
+            draws.push(hud_layout::GuiDraw::Push(vec![hud_layout::PoseOp::Scale(scale, scale)]));
+            draws.extend(self.debug_charts.draw(&atlas.font, width, height, self.settings.max_fps, 1000.0 / self.clock.rate(), !self.has_singleplayer_server()));
+            if self.debug_charts.lightmap && let Some(r) = &self.renderer {
+                draws.extend(horizon_client::debug_chart::lightmap(&r.lightmap_pixels, width, height));
+            }
+            draws.push(hud_layout::GuiDraw::Pop);
+        }
+        hud_layout::paint(batch, atlas, &draws);
+        area.finish(batch);
+    }
+
     /// Whether the overlay is listing GPU pass times (its `system_specs` lines), the only reason
     /// it has to time passes.
     pub(super) fn debug_lists_gpu_passes(&self) -> bool {
