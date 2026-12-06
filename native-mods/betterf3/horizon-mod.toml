@@ -1,0 +1,14 @@
+id = "betterf3"
+name = "BetterF3"
+version = "0.1.0"
+description = "Modular, configurable debug HUD for Horizon PE, inspired by BetterF3."
+authors = []
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "918e42fe35a0aaef2a83bab47368627e2dd4e12c"
+mixins = "5a64af938ec86b00d53d16a408aabc0038fb3e57"
